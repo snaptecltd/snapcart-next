@@ -16,29 +16,39 @@ export default function ProductCard({ p }) {
     "/placeholder.png";
 
   const name = p?.name || "Product";
-  const unit_price = p?.unit_price ?? 0;
-  const discount = p?.discount ?? 0;
-  const discountType = p?.discount_type;
-  const currentStock = p?.current_stock ?? 0;
-
+  // --- Variation-aware price/discount logic ---
+  let unit_price = p?.unit_price ?? 0;
+  let discount = p?.discount ?? 0;
+  let discountType = p?.discount_type;
   let price = unit_price;
   let oldPrice = null;
   let saveText = null;
-
+  let currentStock = p?.current_stock ?? 0;
+  
+  // If product has variations, use first variation for price/discount
+  if (Array.isArray(p?.variation) && p.variation.length > 0) {
+    const v = p.variation[0];
+    unit_price = v.price;
+    discount = v.discount;
+    discountType = v.discount_type;
+    currentStock = v.qty; // override stock if variation has its own stock
+  }
+  price = unit_price;
+  oldPrice = null;
   if (discountType === "flat" && discount > 0) {
-    price = unit_price - discount;
     oldPrice = unit_price;
+    price = unit_price - discount;
     saveText = `${moneyBDT(discount)} OFF`;
   } else if (discountType === "percent" && discount > 0) {
-    price = unit_price - Math.round(unit_price * discount / 100);
     oldPrice = unit_price;
+    price = unit_price - Math.round(unit_price * discount / 100);
     saveText = `${discount}% OFF`;
   }
 
   // Check if product has variations or colors
   const hasVariations = (p?.variation || []).length > 0;
   const hasColors = (p?.colors || []).length > 0;
-  const showActionButtons = !hasVariations && !hasColors && currentStock > 0;
+  const showActionButtons = !hasVariations && !hasColors && p?.current_stock > 0;
 
   const [adding, setAdding] = useState(false);
   const router = useRouter();
