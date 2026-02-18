@@ -704,11 +704,11 @@ export default function ProductDetails() {
                         }}
                       >
                         {v.type}
-                        {v.discount > 0 && (
+                        {/* {v.discount > 0 && (
                           <span className="ms-1 badge bg-warning text-dark" style={{ fontSize: 10 }}>
                             {v.discount_type === "flat" ? `৳${v.discount}` : `${v.discount}%`} off
                           </span>
-                        )}
+                        )} */}
                       </button>
                     ))}
                   </div>
