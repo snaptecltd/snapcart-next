@@ -14,21 +14,29 @@ export default function ProductCard({ product }) {
   const thumb = product?.thumbnail_full_url?.path; // may be null
   const name = product?.name || "Product";
 
-  const unit_price = product?.unit_price ?? 0;
-  const discount = product?.discount ?? 0;
-  const discountType = product?.discount_type; // "flat" / "percent"
-
+  // --- Variation-aware price/discount logic ---
+  let unit_price = product?.unit_price ?? 0;
+  let discount = product?.discount ?? 0;
+  let discountType = product?.discount_type;
   let price = unit_price;
   let oldPrice = null;
   let saveText = null;
-
+  // If product has variations, use first variation for price/discount
+  if (Array.isArray(product?.variation) && product.variation.length > 0) {
+    const v = product.variation[0];
+    unit_price = v.price;
+    discount = v.discount;
+    discountType = v.discount_type;
+  }
+  price = unit_price;
+  oldPrice = null;
   if (discountType === "flat" && discount > 0) {
-    price = unit_price - discount;
     oldPrice = unit_price;
+    price = unit_price - discount;
     saveText = `${moneyBDT(discount)} OFF`;
   } else if (discountType === "percent" && discount > 0) {
-    price = unit_price - Math.round(unit_price * discount / 100);
     oldPrice = unit_price;
+    price = unit_price - Math.round(unit_price * discount / 100);
     saveText = `${discount}% OFF`;
   }
 

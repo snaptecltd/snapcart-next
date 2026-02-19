@@ -38,6 +38,7 @@ export default function ProductDetails() {
   const [mainImg, setMainImg] = useState("");
   const [selectedColor, setSelectedColor] = useState(null);
   const [selectedVariation, setSelectedVariation] = useState(null);
+  const [selectedVariationData, setSelectedVariationData] = useState(null);
   const [qty, setQty] = useState(1);
   const [zoom, setZoom] = useState(false);
   const [zoomPos, setZoomPos] = useState({ x: 0, y: 0 });
@@ -57,12 +58,14 @@ export default function ProductDetails() {
   const whatsappActive = companyWhatsapp?.status === "1";
   const whatsappPhone = (companyWhatsapp?.phone || "").replace(/^\+/, "");
 
+  // Calculate stock based on selected variation
   let stock = 0;
   if (product) {
-    stock = selectedVariation && product.variation?.length
-      ? product.variation.find((v) => v.type === selectedVariation)?.qty ?? product.current_stock
-      : product.current_stock;
-    stock = typeof stock === "number" ? stock : 0;
+    if (selectedVariationData) {
+      stock = selectedVariationData.qty || 0;
+    } else {
+      stock = product.current_stock || 0;
+    }
   }
 
   useEffect(() => { setMounted(true); }, []);
@@ -89,23 +92,18 @@ export default function ProductDetails() {
       const specCount = (data?.specifications || []).filter(s => s?.pivot?.value).length;
       setTab(specCount > 0 ? "spec" : "desc");
 
-      // ✅ default selected variation
-      // If variations are actually colors (WhiteSmoke/Black), match first color name
-      if (data?.variation?.length) {
-        const colorNames = new Set((data?.colors_formatted || []).map(c => String(c.name || "").toLowerCase()));
-        const firstColorName = (data?.colors_formatted?.[0]?.name || "").toLowerCase();
-
-        const firstMatchingColorVar = data.variation.find(v => colorNames.has(String(v.type || "").toLowerCase()));
-        const firstNonColorVar = data.variation.find(v => !colorNames.has(String(v.type || "").toLowerCase()));
-
-        // prefer non-color variation if exists, otherwise color variation
-        setSelectedVariation(firstNonColorVar?.type || firstMatchingColorVar?.type || data.variation[0].type);
-
-        // if variations are color-based, sync variation with first color
-        if (!firstNonColorVar && firstColorName) {
-          const match = data.variation.find(v => String(v.type || "").toLowerCase() === firstColorName);
-          if (match) setSelectedVariation(match.type);
-        }
+      // ✅ Handle variation selection - IMPROVED LOGIC
+      if (data?.variation?.length > 0) {
+        // Sort variations if needed (optional)
+        const sortedVariations = [...data.variation];
+        
+        // Set first variation as default
+        const defaultVariation = sortedVariations[0];
+        setSelectedVariation(defaultVariation.type);
+        setSelectedVariationData(defaultVariation);
+        
+        // Update main image if needed (optional - you might want to show variation-specific images)
+        // setMainImg(some variation-specific image if available);
       }
 
       // ✅ Store full product data in localStorage
@@ -141,7 +139,15 @@ export default function ProductDetails() {
     // eslint-disable-next-line
   }, [slug, mounted, product]);
 
-  // ✅ Load recently viewed products
+  // Update selectedVariationData when selectedVariation changes
+  useEffect(() => {
+    if (product?.variation?.length > 0 && selectedVariation) {
+      const variation = product.variation.find(v => v.type === selectedVariation);
+      setSelectedVariationData(variation || null);
+    }
+  }, [selectedVariation, product]);
+
+  // Load recently viewed products
   useEffect(() => {
     if (!mounted) return;
     try {
@@ -153,7 +159,7 @@ export default function ProductDetails() {
     }
   }, [mounted]);
 
-  // ✅ Fetch related products
+  // Fetch related products
   useEffect(() => {
     if (!product?.id || !mounted) return;
     setRelatedLoading(true);
@@ -165,7 +171,7 @@ export default function ProductDetails() {
       .finally(() => setRelatedLoading(false));
   }, [product?.id, mounted]);
 
-  // ✅ Carousel navigation
+  // Carousel navigation
   const handleCarouselScroll = (direction) => {
     if (!carouselRef.current) return;
     const scrollAmount = 300;
@@ -204,6 +210,44 @@ export default function ProductDetails() {
     setSelectedAddons((prev) =>
       prev.includes(id) ? prev.filter((aid) => aid !== id) : [...prev, id]
     );
+  };
+
+  // Calculate price with discount
+  const calculatePrice = () => {
+    if (!product) return { price: 0, oldPrice: null, discount: 0 };
+
+    let basePrice = product.unit_price;
+    let discount = product.discount;
+    let discountType = product.discount_type;
+    let price = basePrice;
+    let oldPrice = null;
+
+    // If variation is selected, use variation price and discount
+    if (selectedVariationData) {
+      price = selectedVariationData.price;
+      
+      // Apply variation discount if exists
+      if (selectedVariationData.discount > 0) {
+        if (selectedVariationData.discount_type === "flat") {
+          oldPrice = price;
+          price = price - selectedVariationData.discount;
+        } else if (selectedVariationData.discount_type === "percent") {
+          oldPrice = price;
+          price = price - Math.round(price * selectedVariationData.discount / 100);
+        }
+      }
+    } else {
+      // Apply product-level discount
+      if (discountType === "flat" && discount > 0) {
+        oldPrice = price;
+        price = price - discount;
+      } else if (discountType === "percent" && discount > 0) {
+        oldPrice = price;
+        price = price - Math.round(price * discount / 100);
+      }
+    }
+
+    return { price, oldPrice, discount };
   };
 
   // Add to Cart handler (with Addons)
@@ -332,18 +376,8 @@ export default function ProductDetails() {
   // Set default price and reset selection when modal opens or product changes
   useEffect(() => {
     if (!emiModalOpen || !product) return;
-    // Use regular price (without discount)
-    let regularPrice = product.unit_price;
-    if (selectedVariation && product.variation?.length) {
-      const v = product.variation.find((v) => v.type === selectedVariation);
-      if (v) regularPrice = v.price + (product.discount_type === "flat" ? product.discount : 0);
-      else if (product.discount_type === "flat") regularPrice += product.discount;
-    } else if (product.discount_type === "flat") {
-      regularPrice += product.discount;
-    } else if (product.discount_type === "percent" && product.discount > 0) {
-      regularPrice = Math.round(product.unit_price / (1 - product.discount / 100));
-    }
-    setEmiPrice(regularPrice);
+    const { price } = calculatePrice();
+    setEmiPrice(price);
     setSelectedBank(null);
     setSelectedPlan(null);
   }, [emiModalOpen, product, selectedVariation]);
@@ -362,7 +396,7 @@ export default function ProductDetails() {
     };
   };
 
-  // Review image preview modal state (MUST be here, not after useEffect or returns)
+  // Review image preview modal state
   const [previewImg, setPreviewImg] = useState(null); // {src, list, idx}
   const handlePreview = (imgList, idx) => {
     setPreviewImg({ list: imgList, idx });
@@ -381,7 +415,6 @@ export default function ProductDetails() {
   }
 
   // Breadcrumbs
-  // Build breadcrumbs from all category levels if available
   const breadcrumbItems = [
     ...(product.category ? [{
       label: product.category.name,
@@ -423,29 +456,8 @@ export default function ProductDetails() {
   const colorNameSet = new Set((product.colors_formatted || []).map((c) => norm(c.name)));
   const variations = (product.variation || []).filter((v) => !colorNameSet.has(norm(v.type)));
 
-  // Price/discount logic
-  let unit_price = product.unit_price;
-  let discount = product.discount;
-  let discountType = product.discount_type;
-  let price = unit_price;
-  let oldPrice = null;
-  if (discountType === "flat" && discount > 0) {
-    price = unit_price - discount; 
-    oldPrice = unit_price;
-  }
-  else if (discountType === "percent" && discount > 0) {
-    price = unit_price - Math.round(unit_price * discount / 100);
-    oldPrice = unit_price;
-  }
-  // If variation selected, override price
-  if (selectedVariation && product.variation?.length) {
-    const v = product.variation.find((v) => v.type === selectedVariation);
-    if (v) {
-      price = v.price;
-      discount = 0;
-      oldPrice = null;
-    }
-  }
+  // Price calculation
+  const { price, oldPrice } = calculatePrice();
 
   // Handle zoom
   const handleMouseMove = (e) => {
@@ -578,16 +590,6 @@ export default function ProductDetails() {
               {/* Brand badge */}
               {product.brand && (
               <div className="mb-2 d-flex align-items-center gap-2">
-                  {/* {product.brand?.image_full_url?.path && (
-                  <img
-                      src={product.brand.image_full_url.path}
-                      alt={product.brand.name}
-                      width={34}
-                      height={34}
-                      style={{ objectFit: "contain", borderRadius: 6 }}
-                  />
-                  )} */}
-
                   <Link
                   href={`/brand/${product.brand.id}`}
                   className="text-decoration-none fw-semibold snap-shadow text-primary px-2 py-1 rounded"
@@ -605,8 +607,17 @@ export default function ProductDetails() {
                     {moneyBDT(oldPrice)}
                   </span>
                 )}
-                {discount > 0 && (
-                  <span className="badge bg-warning text-dark ms-2">{discountType === "flat" ? `${moneyBDT(discount)} OFF` : `${discount}% OFF`}</span>
+                {selectedVariationData?.discount > 0 && (
+                  <span className="badge bg-warning text-dark ms-2">
+                    {selectedVariationData.discount_type === "flat" 
+                      ? `${moneyBDT(selectedVariationData.discount)} OFF` 
+                      : `${selectedVariationData.discount}% OFF`}
+                  </span>
+                )}
+                {!selectedVariationData && product.discount > 0 && (
+                  <span className="badge bg-warning text-dark ms-2">
+                    {product.discount_type === "flat" ? `${moneyBDT(product.discount)} OFF` : `${product.discount}% OFF`}
+                  </span>
                 )}
               </div>
               <div className="w-100">
@@ -614,7 +625,7 @@ export default function ProductDetails() {
                   Availability: {stock > 0 ? "In Stock" : "Out of Stock"}
                 </span>
                 <span className="ms-3 text-muted small fs-12">
-                  SKU: {product.code}
+                  SKU: {selectedVariationData?.sku || product.code}
                 </span>
               </div>
               {/* Short details */}
@@ -646,7 +657,7 @@ export default function ProductDetails() {
                       setSelectedColor(c.color);
                       setMainImg(c.image);
 
-                      // ✅ if variation types are color names, sync it
+                      // if variation types are color names, sync it
                       const matchVar = (product.variation || []).find(
                           (v) => norm(v.type) === norm(c.name)
                       );
@@ -693,6 +704,11 @@ export default function ProductDetails() {
                         }}
                       >
                         {v.type}
+                        {/* {v.discount > 0 && (
+                          <span className="ms-1 badge bg-warning text-dark" style={{ fontSize: 10 }}>
+                            {v.discount_type === "flat" ? `৳${v.discount}` : `${v.discount}%`} off
+                          </span>
+                        )} */}
                       </button>
                     ))}
                   </div>
