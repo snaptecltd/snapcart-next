@@ -86,7 +86,7 @@ export default function ProductDetails() {
       else if (data?.thumbnail_full_url?.path) setMainImg(data.thumbnail_full_url.path);
 
       // set default color
-      if (data?.color_images_full_url?.length) setSelectedColor(data.color_images_full_url[0].color);
+      if (data?.color_images_full_url_for_api?.length) setSelectedColor(data.color_images_full_url_for_api[0].color);
 
       // ✅ hide spec tab if no specification
       const specCount = (data?.specifications || []).filter(s => s?.pivot?.value).length;
@@ -437,8 +437,8 @@ export default function ProductDetails() {
 
   // Gallery
   let galleryImages = product.images_full_url || [];
-  if (selectedColor && product.color_images_full_url?.length) {
-    const colorImg = product.color_images_full_url.find(c => c.color === selectedColor);
+  if (selectedColor && product.color_images_full_url_for_api?.length) {
+    const colorImg = product.color_images_full_url_for_api.find(c => c.color === selectedColor);
     if (colorImg) {
       galleryImages = [
         colorImg.image_name,
@@ -448,7 +448,7 @@ export default function ProductDetails() {
   }
 
   // Color swatches
-  const colorSwatches = product.color_images_full_url?.map((c) => ({
+  const colorSwatches = product.color_images_full_url_for_api?.map((c) => ({
     color: c.color,
     image: c.image_name?.path,
     code: product.colors_formatted?.find((f) => f.code === "#" + c.color)?.code || "#" + c.color,
