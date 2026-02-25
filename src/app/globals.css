@@ -246,8 +246,8 @@ label{
   .carousel,
   .carousel-inner,
   .carousel-item {
-    height: 485px;
-    min-height: 485px;
+    height: 490px;
+    min-height: 490px;
   }
 }
 

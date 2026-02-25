@@ -30,7 +30,7 @@ export default function Header() {
   const categories = Array.isArray(data) ? data : (data?.data ?? []);
 
   const { data: config } = useGlobalConfig();
-  const logo = config?.company_logo?.path || "/logo.png";
+  const logo = config?.company_logo?.path || "/logo.gif";
 
   // Auth state
   const [isLoggedIn, setIsLoggedIn] = useState(false);
