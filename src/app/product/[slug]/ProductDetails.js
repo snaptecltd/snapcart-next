@@ -278,11 +278,15 @@ export default function ProductDetails() {
       // Variant: always send if selected
       if (selectedVariation) payload.variant = selectedVariation;
 
-      // Choice options: if present, send the first value (for demo, as UI is not implemented)
-      if (Array.isArray(product.choice_options)) {
-        product.choice_options.forEach(choice => {
-          if (Array.isArray(choice.options) && choice.options.length > 0) {
-            payload[choice.name] = choice.options[0];
+      // Choice options from selected variation (skip index offset by color)
+      if (selectedVariation && Array.isArray(product.choice_options)) {
+        const variationParts = selectedVariation.split("-");
+        const colorOffset = product.colors_formatted?.length ? 1 : 0;
+
+        product.choice_options.forEach((choice, index) => {
+          const partIndex = index + colorOffset;
+          if (variationParts[partIndex]) {
+            payload[choice.name] = variationParts[partIndex];
           }
         });
       }
