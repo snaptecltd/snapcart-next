@@ -34,7 +34,7 @@ export default function FeaturedDeals() {
 
   if (isLoading) return null;
   if (error) return <div>Error fetching data</div>;
-  if (!deals || deals.length === 0) return <div>No featured deals found</div>;
+  if (!deals || deals.length === 0) return null;
 
   return (
     <section className="py-4">
