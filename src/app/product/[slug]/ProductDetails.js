@@ -146,6 +146,11 @@ export default function ProductDetails() {
           discount: data.discount,
           discount_type: data.discount_type,
           thumbnail_full_url: data.thumbnail_full_url,
+          variation: data.variation,
+          current_stock: data.current_stock,
+          images_full_url: data.images_full_url,
+          color_images_full_url_for_api: data.color_images_full_url_for_api,
+          colors_formatted: data.colors_formatted,
         };
 
         viewed.unshift(productData);
