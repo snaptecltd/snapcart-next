@@ -92,18 +92,36 @@ export default function ProductDetails() {
       const specCount = (data?.specifications || []).filter(s => s?.pivot?.value).length;
       setTab(specCount > 0 ? "spec" : "desc");
 
-      // ✅ Handle variation selection - IMPROVED LOGIC
+      // ✅ Handle variation selection (respect is_default)
       if (data?.variation?.length > 0) {
-        // Sort variations if needed (optional)
-        const sortedVariations = [...data.variation];
-        
-        // Set first variation as default
-        const defaultVariation = sortedVariations[0];
+
+        // 1️⃣ Find is_default variation
+        const defaultVariation =
+          data.variation.find(v => Number(v.is_default) === 1) ||
+          data.variation[0]; // fallback যদি না থাকে
+
         setSelectedVariation(defaultVariation.type);
         setSelectedVariationData(defaultVariation);
-        
-        // Update main image if needed (optional - you might want to show variation-specific images)
-        // setMainImg(some variation-specific image if available);
+
+        // 2️⃣ Sync image based on color inside variation
+        if (data.color_images_full_url_for_api?.length > 0) {
+
+          const variationParts = defaultVariation.type.split("-");
+          const colorName = variationParts[0];
+
+          const matchedColor = data.color_images_full_url_for_api.find(c =>
+            data.colors_formatted?.find(
+              cf =>
+                cf.name?.toLowerCase() === colorName?.toLowerCase() &&
+                cf.code === "#" + c.color
+            )
+          );
+
+          if (matchedColor?.image_name?.path) {
+            setSelectedColor(matchedColor.color);
+            setMainImg(matchedColor.image_name.path);
+          }
+        }
       }
 
       // ✅ Store full product data in localStorage

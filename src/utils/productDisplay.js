@@ -1,0 +1,68 @@
+export function getDisplayProductData(product) {
+  if (!product) return null;
+
+  let selectedVariation = null;
+
+  let unit_price = product?.unit_price ?? 0;
+  let discount = product?.discount ?? 0;
+  let discountType = product?.discount_type;
+  let stock = product?.current_stock ?? 0;
+
+  // 🔥 Variation logic
+  if (Array.isArray(product?.variation) && product.variation.length > 0) {
+    selectedVariation =
+      product.variation.find(v => v.is_default === 1) ||
+      product.variation[0];
+
+    unit_price = selectedVariation.price;
+    discount = selectedVariation.discount;
+    discountType = selectedVariation.discount_type;
+    stock = selectedVariation.qty ?? 0;
+  }
+
+  // 🔥 Price calculation
+  let price = unit_price;
+  let oldPrice = null;
+  let saveText = null;
+
+  if (discountType === "flat" && discount > 0) {
+    oldPrice = unit_price;
+    price = unit_price - discount;
+    saveText = `৳ ${Number(discount).toLocaleString("en-BD")} OFF`;
+  } else if (discountType === "percent" && discount > 0) {
+    oldPrice = unit_price;
+    price = unit_price - Math.round((unit_price * discount) / 100);
+    saveText = `${discount}% OFF`;
+  }
+
+  // 🔥 Image logic
+  let image = product?.thumbnail_full_url?.path;
+
+  if (
+    selectedVariation &&
+    product?.color_images_full_url_for_api?.length > 0
+  ) {
+    const variationType = selectedVariation.type;
+    const colorName = variationType.split("-")[0];
+
+    const matchedColor = product.color_images_full_url_for_api.find(c => {
+      const formatted = product.colors_formatted?.find(
+        cf => cf.name === colorName
+      );
+      return formatted && formatted.code === "#" + c.color;
+    });
+
+    if (matchedColor?.image_name?.path) {
+      image = matchedColor.image_name.path;
+    }
+  }
+
+  return {
+    price,
+    oldPrice,
+    saveText,
+    stock,
+    image,
+    selectedVariation,
+  };
+}
