@@ -1,12 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import { useGlobalConfig } from "@/context/GlobalConfigContext";
 
 export default function FloatingWhatsapp() {
   const [showGreeting, setShowGreeting] = useState(true);
-
-  const whatsappNumber = "8801XXXXXXXXX"; // 👉 এখানে তোমার নাম্বার বসাও (without +)
+  const { data: config } = useGlobalConfig() || {};
+  const companyWhatsapp = config?.company_whatsapp;
+  const whatsappActive = companyWhatsapp?.status === "1";
+  // Remove + from phone if present
+  const whatsappNumber = (companyWhatsapp?.phone || "").replace(/^\+/, "");
   const message = encodeURIComponent("Hello! I need assistance regarding a product.");
+console.log("WhatsApp Config:", { config, whatsappNumber });
+  if (!whatsappActive || !whatsappNumber) return null;
 
   return (
     <>
