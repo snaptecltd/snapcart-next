@@ -31,13 +31,18 @@ function parseFaqs(faqs) {
   }
 }
 
+// Helper function to normalize strings (lowercase and remove spaces)
+const normalizeString = (str) => {
+  return String(str || "").toLowerCase().replace(/\s+/g, '');
+};
+
 export default function ProductDetails() {
   const { slug } = useParams();
   const router = useRouter();
   const [product, setProduct] = useState(null);
   const [mainImg, setMainImg] = useState("");
   const [selectedColor, setSelectedColor] = useState(null);
-  const [selectedVariation, setSelectedVariation] = useState(null);
+  const [selectedOptions, setSelectedOptions] = useState({});
   const [selectedVariationData, setSelectedVariationData] = useState(null);
   const [qty, setQty] = useState(1);
   const [zoom, setZoom] = useState(false);
@@ -48,36 +53,107 @@ export default function ProductDetails() {
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [relatedLoading, setRelatedLoading] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [restockStatus, setRestockStatus] = useState(null); // null | "not_requested" | "requested"
+  const [restockStatus, setRestockStatus] = useState(null);
   const [restockLoading, setRestockLoading] = useState(false);
   const [isAuth, setIsAuth] = useState(false);
   const carouselRef = useRef(null);
   const { data: config } = useGlobalConfig();
   const companyWhatsapp = config?.company_whatsapp;
-  const is_emi_enabled = config?.is_emi_enabled; //return true or false
+  const is_emi_enabled = config?.is_emi_enabled;
   const whatsappActive = companyWhatsapp?.status === "1";
   const whatsappPhone = (companyWhatsapp?.phone || "").replace(/^\+/, "");
 
-  // Calculate stock based on selected variation
-  let stock = 0;
-  if (product) {
-    if (selectedVariationData) {
-      stock = selectedVariationData.qty || 0;
-    } else {
-      stock = product.current_stock || 0;
-    }
-  }
-
   useEffect(() => { setMounted(true); }, []);
 
-  // ✅ Reset product when slug changes (for Next Link navigation)
+  // Reset product when slug changes
   useEffect(() => {
     if (!slug || !mounted) return;
-    setProduct(null); // Clear product to show loading state
+    setProduct(null);
   }, [slug, mounted]);
 
+  // Helper function to build variation type string from selected options
+  const buildVariationType = (options, color) => {
+    const parts = [];
+    
+    // Add color if selected (normalize color name)
+    if (color) {
+      const colorName = product?.colors?.find(c => 
+        normalizeString(c) === normalizeString(color)
+      ) || color;
+      parts.push(colorName);
+    }
+    
+    // Add other selected options in the correct order
+    if (product?.choice_options) {
+      product.choice_options.forEach(choice => {
+        if (options[choice.name]) {
+          parts.push(options[choice.name]);
+        }
+      });
+    }
+    
+    return parts.join("-");
+  };
+
+  // Helper function to find variation based on selected options
+  const findVariationFromOptions = (options, color) => {
+    if (!product?.variation) return null;
+    
+    const variationType = buildVariationType(options, color);
+    
+    // Try to find exact match first
+    let variation = product.variation.find(v => v.type === variationType);
+    
+    // If not found, try normalized comparison
+    if (!variation) {
+      const normalizedSearchType = normalizeString(variationType);
+      variation = product.variation.find(v => 
+        normalizeString(v.type) === normalizedSearchType
+      );
+    }
+    
+    return variation || null;
+  };
+
+  // Helper function to get default selections based on is_default variation
+  const getDefaultSelections = () => {
+    if (!product?.variation) return { color: null, options: {} };
+    
+    // Find default variation (is_default = 1)
+    const defaultVariation = product.variation.find(v => Number(v.is_default) === 1) || product.variation[0];
+    if (!defaultVariation) return { color: null, options: {} };
+    
+    const defaultOptions = {};
+    const variationParts = defaultVariation.type.split("-");
+    
+    // Check if first part is a color
+    let defaultColor = null;
+    if (product.colors?.length > 0) {
+      const firstPart = variationParts[0];
+      const matchedColor = product.colors.find(c => 
+        normalizeString(c) === normalizeString(firstPart)
+      );
+      if (matchedColor) {
+        defaultColor = matchedColor;
+        variationParts.shift(); // Remove color from parts
+      }
+    }
+    
+    // Map remaining parts to choice options
+    if (product.choice_options) {
+      product.choice_options.forEach((choice, index) => {
+        if (variationParts[index]) {
+          defaultOptions[choice.name] = variationParts[index];
+        }
+      });
+    }
+    
+    return { color: defaultColor, options: defaultOptions };
+  };
+
+  // Main product fetch effect
   useEffect(() => {
-    if (!slug || !mounted || product !== null) return; // Only fetch if product is null
+    if (!slug || !mounted || product !== null) return;
     
     getProductDetails(slug).then((data) => {
       setProduct(data);
@@ -85,46 +161,38 @@ export default function ProductDetails() {
       if (data?.images_full_url?.length) setMainImg(data.images_full_url[0].path);
       else if (data?.thumbnail_full_url?.path) setMainImg(data.thumbnail_full_url.path);
 
-      // set default color
-      if (data?.color_images_full_url_for_api?.length) setSelectedColor(data.color_images_full_url_for_api[0].color);
-
-      // ✅ hide spec tab if no specification
+      // Hide spec tab if no specification
       const specCount = (data?.specifications || []).filter(s => s?.pivot?.value).length;
       setTab(specCount > 0 ? "spec" : "desc");
 
-      // ✅ Handle variation selection (respect is_default)
+      // Set default selections based on is_default variation
       if (data?.variation?.length > 0) {
-
-        // 1️⃣ Find is_default variation
-        const defaultVariation =
-          data.variation.find(v => Number(v.is_default) === 1) ||
-          data.variation[0]; // fallback যদি না থাকে
-
-        setSelectedVariation(defaultVariation.type);
-        setSelectedVariationData(defaultVariation);
-
-        // 2️⃣ Sync image based on color inside variation
-        if (data.color_images_full_url_for_api?.length > 0) {
-
-          const variationParts = defaultVariation.type.split("-");
-          const colorName = variationParts[0];
-
-          const matchedColor = data.color_images_full_url_for_api.find(c =>
-            data.colors_formatted?.find(
-              cf =>
-                cf.name?.toLowerCase() === colorName?.toLowerCase() &&
-                cf.code === "#" + c.color
-            )
+        const { color, options } = getDefaultSelections();
+        
+        // Set default color
+        if (color) {
+          setSelectedColor(color);
+          
+          // Update main image based on selected color
+          const colorImage = data.color_images_full_url_for_api?.find(c => 
+            normalizeString(c.color) === normalizeString(color)
           );
-
-          if (matchedColor?.image_name?.path) {
-            setSelectedColor(matchedColor.color);
-            setMainImg(matchedColor.image_name.path);
+          if (colorImage?.image_name?.path) {
+            setMainImg(colorImage.image_name.path);
           }
+        } else if (data.color_images_full_url_for_api?.length > 0) {
+          // If no default color but colors exist, select first
+          setSelectedColor(data.color_images_full_url_for_api[0].color);
         }
+        
+        // Set default options
+        setSelectedOptions(options);
+      } else if (data?.color_images_full_url_for_api?.length > 0) {
+        // If no variations but colors exist, select first color
+        setSelectedColor(data.color_images_full_url_for_api[0].color);
       }
 
-      // ✅ Store full product data in localStorage
+      // Store full product data in localStorage
       if (data?.id) {
         let viewed = [];
         try {
@@ -134,10 +202,8 @@ export default function ProductDetails() {
           viewed = [];
         }
 
-        // Remove if already exists, add to front
         viewed = viewed.filter(p => p.id !== data.id);
 
-        // Create product object with all needed fields
         const productData = {
           id: data.id,
           name: data.name,
@@ -154,21 +220,31 @@ export default function ProductDetails() {
         };
 
         viewed.unshift(productData);
-        // Keep max 5 items
         viewed = viewed.slice(0, 5);
         localStorage.setItem("snapcart_recently_viewed", JSON.stringify(viewed));
       }
     });
-    // eslint-disable-next-line
   }, [slug, mounted, product]);
 
-  // Update selectedVariationData when selectedVariation changes
+  // Update selectedVariationData when selectedOptions or selectedColor changes
   useEffect(() => {
-    if (product?.variation?.length > 0 && selectedVariation) {
-      const variation = product.variation.find(v => v.type === selectedVariation);
-      setSelectedVariationData(variation || null);
+    if (product) {
+      const variation = findVariationFromOptions(selectedOptions, selectedColor);
+      setSelectedVariationData(variation);
     }
-  }, [selectedVariation, product]);
+  }, [selectedOptions, selectedColor, product]);
+
+  // Update main image when color changes
+  useEffect(() => {
+    if (selectedColor && product?.color_images_full_url_for_api) {
+      const colorImage = product.color_images_full_url_for_api.find(c => 
+        normalizeString(c.color) === normalizeString(selectedColor)
+      );
+      if (colorImage?.image_name?.path) {
+        setMainImg(colorImage.image_name.path);
+      }
+    }
+  }, [selectedColor, product]);
 
   // Load recently viewed products
   useEffect(() => {
@@ -203,7 +279,7 @@ export default function ProductDetails() {
     carouselRef.current.scrollTo({ left: target, behavior: "smooth" });
   };
 
-  // --- Addons State ---
+  // Addons State
   const [addons, setAddons] = useState([]);
   const [selectedAddons, setSelectedAddons] = useState([]);
 
@@ -217,14 +293,11 @@ export default function ProductDetails() {
     let parsed = [];
     try {
       parsed = typeof product.addons === "string" ? JSON.parse(product.addons) : product.addons;
-      // Only show addons with stock > 0
       parsed = parsed.filter(a => Number(a.addons_stock) > 0);
     } catch {
       parsed = [];
     }
     setAddons(parsed);
-
-    // Default checked: free addons (addons_price == 0)
     setSelectedAddons(parsed.filter(a => Number(a.addons_price) === 0).map(a => a.id));
   }, [product]);
 
@@ -239,10 +312,7 @@ export default function ProductDetails() {
   const calculatePrice = () => {
     if (!product) return { price: 0, oldPrice: null, discount: 0 };
 
-    let basePrice = product.unit_price;
-    let discount = product.discount;
-    let discountType = product.discount_type;
-    let price = basePrice;
+    let price = product.unit_price;
     let oldPrice = null;
 
     // If variation is selected, use variation price and discount
@@ -261,55 +331,60 @@ export default function ProductDetails() {
       }
     } else {
       // Apply product-level discount
-      if (discountType === "flat" && discount > 0) {
+      if (product.discount_type === "flat" && product.discount > 0) {
         oldPrice = price;
-        price = price - discount;
-      } else if (discountType === "percent" && discount > 0) {
+        price = price - product.discount;
+      } else if (product.discount_type === "percent" && product.discount > 0) {
         oldPrice = price;
-        price = price - Math.round(price * discount / 100);
+        price = price - Math.round(price * product.discount / 100);
       }
     }
 
-    return { price, oldPrice, discount };
+    return { price, oldPrice };
   };
 
-  // Add to Cart handler (with Addons)
+  // Calculate stock based on selected variation
+  let stock = 0;
+  if (product) {
+    if (selectedVariationData) {
+      stock = selectedVariationData.qty || 0;
+    } else {
+      stock = product.current_stock || 0;
+    }
+  }
+
+  // Add to Cart handler
   const handleAddToCart = async (redirectToCart = false) => {
     if (adding || stock < 1) return;
     setAdding(true);
     try {
-      // Main product payload
       const payload = {
         id: product.id,
         quantity: qty,
       };
 
-      // Color: always send color code if selected and valid
-      if (selectedColor && Array.isArray(product.colors_formatted)) {
-        const colorObj = product.colors_formatted.find(
-          c =>
-            c.code === selectedColor ||
-            c.color === selectedColor ||
-            c.name === selectedColor ||
-            c.code === "#" + selectedColor
-        );
-        if (colorObj && colorObj.code) {
-          payload.color = colorObj.code;
-        }
+      // Add guest_id if not authenticated
+      if (!isAuth) {
+        const guestId = localStorage.getItem("guest_id");
+        if (guestId) payload.guest_id = guestId;
       }
 
-      // Variant: always send if selected
-      if (selectedVariation) payload.variant = selectedVariation;
+      // Add color if selected (as color name from colors array)
+      if (selectedColor && product.colors) {
+        payload.color = selectedColor;
+      }
 
-      // Choice options from selected variation (skip index offset by color)
-      if (selectedVariation && Array.isArray(product.choice_options)) {
-        const variationParts = selectedVariation.split("-");
-        const colorOffset = product.colors_formatted?.length ? 1 : 0;
+      // Add variant (combined variation string)
+      if (selectedVariationData) {
+        payload.variant = selectedVariationData.type;
+      }
 
-        product.choice_options.forEach((choice, index) => {
-          const partIndex = index + colorOffset;
-          if (variationParts[partIndex]) {
-            payload[choice.name] = variationParts[partIndex];
+      // Add individual choice options (choice_1, choice_2, etc.)
+      if (product.choice_options && Object.keys(selectedOptions).length > 0) {
+        product.choice_options.forEach((choice) => {
+          const optionValue = selectedOptions[choice.name];
+          if (optionValue) {
+            payload[choice.name] = optionValue;
           }
         });
       }
@@ -319,19 +394,19 @@ export default function ProductDetails() {
         (k) => (payload[k] === undefined || payload[k] === null) && delete payload[k]
       );
 
+      console.log("Add to Cart Payload:", payload);
+
       await addToCart(payload);
 
       // Add checked addons
       for (const addon of addons) {
         if (selectedAddons.includes(addon.id)) {
-          // For each checked addon, add to cart as a separate product with parent reference
           await addToCart({
             id: addon.id,
             quantity: qty,
-            addons_price: Number(addon.addons_price), // ensure number
+            addons_price: Number(addon.addons_price),
             addons_stock: Number(addon.addons_stock),
             addons_parent: product.id,
-            // If addon has variations/choices, you may need to handle here
           });
         }
       }
@@ -339,7 +414,8 @@ export default function ProductDetails() {
       toast.success("Added to cart!");
       window.dispatchEvent(new Event("snapcart-auth-change"));
       if (redirectToCart) router.push("/cart");
-    } catch {
+    } catch (error) {
+      console.error("Add to Cart Error:", error);
       toast.error("Failed to add to cart.");
     }
     setAdding(false);
@@ -350,7 +426,7 @@ export default function ProductDetails() {
     setIsAuth(typeof window !== "undefined" && !!localStorage.getItem("snapcart_token"));
   }, [mounted]);
 
-  // Check restock status if out of stock and authenticated
+  // Check restock status
   useEffect(() => {
     if (!mounted || !product?.id) return;
     if (stock > 0) {
@@ -382,7 +458,7 @@ export default function ProductDetails() {
     setRestockLoading(false);
   };
 
-  // --- EMI Modal State ---
+  // EMI Modal State
   const [emiModalOpen, setEmiModalOpen] = useState(false);
   const [emiBanks, setEmiBanks] = useState([]);
   const [emiLoading, setEmiLoading] = useState(false);
@@ -400,16 +476,16 @@ export default function ProductDetails() {
       .finally(() => setEmiLoading(false));
   }, [emiModalOpen]);
 
-  // Set default price and reset selection when modal opens or product changes
+  // Set default price and reset selection when modal opens
   useEffect(() => {
     if (!emiModalOpen || !product) return;
     const { price } = calculatePrice();
     setEmiPrice(price);
     setSelectedBank(null);
     setSelectedPlan(null);
-  }, [emiModalOpen, product, selectedVariation]);
+  }, [emiModalOpen, product, selectedVariationData]);
 
-  // Calculate EMI and effective cost
+  // Calculate EMI
   const calcEmi = (plan, price) => {
     if (!plan || !price) return { emi: 0, total: 0, effectiveCost: 0 };
     const chargePercent = parseFloat(plan.charge_percent || 0);
@@ -423,8 +499,8 @@ export default function ProductDetails() {
     };
   };
 
-  // Review image preview modal state
-  const [previewImg, setPreviewImg] = useState(null); // {src, list, idx}
+  // Review image preview modal
+  const [previewImg, setPreviewImg] = useState(null);
   const handlePreview = (imgList, idx) => {
     setPreviewImg({ list: imgList, idx });
   };
@@ -458,10 +534,12 @@ export default function ProductDetails() {
     { label: product.name }
   ];
 
-  // Gallery
+  // Gallery images based on selected color
   let galleryImages = product.images_full_url || [];
   if (selectedColor && product.color_images_full_url_for_api?.length) {
-    const colorImg = product.color_images_full_url_for_api.find(c => c.color === selectedColor);
+    const colorImg = product.color_images_full_url_for_api.find(c => 
+      normalizeString(c.color) === normalizeString(selectedColor)
+    );
     if (colorImg) {
       galleryImages = [
         colorImg.image_name,
@@ -470,18 +548,19 @@ export default function ProductDetails() {
     }
   }
 
-  // Color swatches
-  const colorSwatches = product.color_images_full_url_for_api?.map((c) => ({
-    color: c.color,
-    image: c.image_name?.path,
-    code: product.colors_formatted?.find((f) => f.code === "#" + c.color)?.code || "#" + c.color,
-    name: product.colors_formatted?.find((f) => f.code === "#" + c.color)?.name || c.color,
-  }));
-
-  // Variations excluding colors
-  const norm = (s) => String(s || "").trim().toLowerCase();
-  const colorNameSet = new Set((product.colors_formatted || []).map((c) => norm(c.name)));
-  const variations = (product.variation || []).filter((v) => !colorNameSet.has(norm(v.type)));
+  // Color swatches from colors array
+  const colorSwatches = product.colors?.map((colorName) => {
+    const colorImage = product.color_images_full_url_for_api?.find(c => 
+      normalizeString(c.color) === normalizeString(colorName)
+    );
+    return {
+      name: colorName,
+      image: colorImage?.image_name?.path,
+      code: product.colors_formatted?.find(f => 
+        normalizeString(f.name) === normalizeString(colorName)
+      )?.code || "#000000",
+    };
+  }).filter(Boolean);
 
   // Price calculation
   const { price, oldPrice } = calculatePrice();
@@ -616,15 +695,15 @@ export default function ProductDetails() {
             <div className="bg-white rounded-4 p-4 shadow-sm border h-100 d-flex flex-column">
               {/* Brand badge */}
               {product.brand && (
-              <div className="mb-2 d-flex align-items-center gap-2">
+                <div className="mb-2 d-flex align-items-center gap-2">
                   <Link
-                  href={`/brand/${product.brand.id}`}
-                  className="text-decoration-none fw-semibold snap-shadow text-primary px-2 py-1 rounded"
-                  style={{ color: "#222", fontSize: 12 }}
+                    href={`/brand/${product.brand.id}`}
+                    className="text-decoration-none fw-semibold snap-shadow text-primary px-2 py-1 rounded"
+                    style={{ color: "#222", fontSize: 12 }}
                   >
-                  Brand: {product.brand.name}
+                    Brand: {product.brand.name}
                   </Link>
-              </div>
+                </div>
               )}
               <h4 className="fw-bold mb-2">{product.name}</h4>
               <div className="mb-2">
@@ -662,34 +741,28 @@ export default function ProductDetails() {
             </div>
           
             <div className="bg-white rounded-4 p-4 my-3 shadow-sm border h-100 d-flex flex-column">
-              {/* Color selection */}
+              {/* Color selection - using colors array */}
               {colorSwatches?.length > 0 && (
                 <div className="mb-3">
                   <div className="fw-semibold mb-1">Color:</div>
                   <div className="d-flex flex-wrap gap-2">
                     {colorSwatches.map((c, idx) => (
                       <button
-                        key={c.color || idx}
+                        key={c.name || idx}
                         type="button"
-                        className={`btn btn-sm border d-flex align-items-center gap-2 ${selectedColor === c.color ? "border-warning" : "border-light"}`}
+                        className={`btn btn-sm border d-flex align-items-center gap-2 ${selectedColor === c.name ? "border-warning" : "border-light"}`}
                         style={{
                           background: "#fff",
                           minWidth: 44,
                           borderRadius: 20,
                           fontWeight: 500,
                           color: "#222",
-                          boxShadow: selectedColor === c.color ? "0 0 0 2px #F67535" : "none",
+                          boxShadow: selectedColor === c.name ? "0 0 0 2px #F67535" : "none",
                         }}
-                      onClick={() => {
-                      setSelectedColor(c.color);
-                      setMainImg(c.image);
-
-                      // if variation types are color names, sync it
-                      const matchVar = (product.variation || []).find(
-                          (v) => norm(v.type) === norm(c.name)
-                      );
-                      if (matchVar) setSelectedVariation(matchVar.type);
-                      }}
+                        onClick={() => {
+                          setSelectedColor(c.name);
+                          if (c.image) setMainImg(c.image);
+                        }}
                       >
                         <span
                           style={{
@@ -707,40 +780,46 @@ export default function ProductDetails() {
                   </div>
                 </div>
               )}
-              {/* Variation selection */}
-              {variations.length > 0 && (
+              
+              {/* Choice Options (RAM, Storage, etc.) */}
+              {product.choice_options?.length > 0 && (
                 <div className="mb-3">
-                  <div className="fw-semibold mb-1">Variation:</div>
-                  <div className="d-flex flex-wrap gap-2">
-                    {variations.map((v) => (
-                      <button
-                        key={v.type}
-                        type="button"
-                        className={`btn btn-sm border ${selectedVariation === v.type ? "border-warning" : "border-light"}`}
-                        style={{
-                          background: "#fff",
-                          minWidth: 44,
-                          borderRadius: 20,
-                          fontWeight: 500,
-                          color: "#222",
-                          boxShadow: selectedVariation === v.type ? "0 0 0 2px #F67535" : "none",
-                        }}
-                        onClick={() => {
-                          setSelectedVariation(v.type);
-                          setMainImg(galleryImages[0]?.path);
-                        }}
-                      >
-                        {v.type}
-                        {/* {v.discount > 0 && (
-                          <span className="ms-1 badge bg-warning text-dark" style={{ fontSize: 10 }}>
-                            {v.discount_type === "flat" ? `৳${v.discount}` : `${v.discount}%`} off
-                          </span>
-                        )} */}
-                      </button>
-                    ))}
-                  </div>
+                  {product.choice_options.map((choice) => (
+                    <div key={choice.name} className="mb-3">
+                      <div className="fw-semibold mb-1">{choice.title}:</div>
+                      <div className="d-flex flex-wrap gap-2">
+                        {choice.options.map((option) => {
+                          const isSelected = selectedOptions[choice.name] === option;
+                          return (
+                            <button
+                              key={option}
+                              type="button"
+                              className={`btn btn-sm border ${isSelected ? "border-warning" : "border-light"}`}
+                              style={{
+                                background: "#fff",
+                                minWidth: 44,
+                                borderRadius: 20,
+                                fontWeight: 500,
+                                color: "#222",
+                                boxShadow: isSelected ? "0 0 0 2px #F67535" : "none",
+                              }}
+                              onClick={() => {
+                                setSelectedOptions(prev => ({
+                                  ...prev,
+                                  [choice.name]: option
+                                }));
+                              }}
+                            >
+                              {option}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
+              
               {/* Quantity */}
               <div className="mb-3">
                 <div className="fw-semibold mb-1">Select Quantity:</div>
@@ -770,7 +849,8 @@ export default function ProductDetails() {
                 </div>
               </div>
             </div>  
-            {/* --- Product Add-ons Section --- */}
+            
+            {/* Product Add-ons Section */}
             {addons.length > 0 && (
               <div className="bg-white rounded-4 p-4 my-3 shadow-sm border">
                 <div className="fw-bold mb-3">Product Add-ons</div>
@@ -825,10 +905,10 @@ export default function ProductDetails() {
                 </div>
               </div>
             )}
+            
             <div className="bg-white rounded-4 p-4 shadow-sm border h-100 d-flex flex-column">
               {/* Actions */}
               <div className="d-flex gap-3 mb-3 flex-wrap">
-                {/* If in stock, show Add to Cart and Shop Now */}
                 {stock > 0 ? (
                   <>
                     <button
@@ -849,7 +929,6 @@ export default function ProductDetails() {
                     </button>
                   </>
                 ) : isAuth ? (
-                  // If out of stock and authenticated, show restock request
                   restockStatus === "requested" ? (
                     <button
                       className="btn btn-outline-secondary fw-bold px-4 rounded-pill"
@@ -866,23 +945,23 @@ export default function ProductDetails() {
                       onClick={handleRestockRequest}
                       disabled={restockLoading}
                     >
-                    <i className="fas fa-times-circle me-2"></i>
+                      <i className="fas fa-times-circle me-2"></i>
                       {restockLoading ? "Requesting..." : "Request Restock"}
                     </button>
                   )
                 ) : (
-                    // If out of stock and not authenticated, show Stock Out with login prompt
-                    <button
+                  <button
                     className="btn btn-outline-danger text-danger fw-bold px-4 rounded-pill"
                     onClick={() => toast.info("Please login to request restock.")}
-                    >
+                  >
                     <i className="fas fa-times-circle me-2"></i>
                     Request Restock
-                    </button>
-                  )}
-                  </div>
-                </div>
-                {/* EMI, Whatsapp, etc. */}
+                  </button>
+                )}
+              </div>
+            </div>
+            
+            {/* EMI, Whatsapp, etc. */}
             <div className="d-flex gap-3 mt-3 align-items-center flex-wrap">
               {is_emi_enabled && (
                 <span className="badge bg-light text-dark border px-3 py-2">
@@ -903,9 +982,9 @@ export default function ProductDetails() {
               )}
               {whatsappActive && whatsappPhone && (
                 <a
-                href={`https://wa.me/${whatsappPhone.replace(/\D/g, "")}?text=${encodeURIComponent(
-                          `I want to know more about this product: ${typeof window !== "undefined" ? window.location.href : ""}`
-                          )}`}
+                  href={`https://wa.me/${whatsappPhone.replace(/\D/g, "")}?text=${encodeURIComponent(
+                    `I want to know more about this product: ${typeof window !== "undefined" ? window.location.href : ""}`
+                  )}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="badge bg-success-subtle text-success border px-3 py-2"
@@ -916,34 +995,34 @@ export default function ProductDetails() {
             </div>
           </div>
         </div>
-      </div>      {/* Tabs: Specification, Description, FAQ, Reviews */}
+      </div>
+
+      {/* Tabs: Specification, Description, FAQ, Reviews */}
       <div className="row mt-5">
         <div className="col-12 col-lg-8">
-            <div className="d-flex gap-2 mb-4 flex-wrap">
+          <div className="d-flex gap-2 mb-4 flex-wrap">
             {hasSpec && (
-                <button
+              <button
                 className={`btn ${tab === "spec" ? "btn-warning text-white" : "btn-outline-light border"} fw-semibold nav-btn`}
                 style={{ borderRadius: 8, minWidth: 140 }}
                 onClick={() => setTab("spec")}
-                >
+              >
                 Specification
-                </button>
+              </button>
             )}
-
             <button
-                className={`btn ${tab === "desc" ? "btn-warning text-white" : "btn-outline-light border"} fw-semibold nav-btn`}
-                style={{ borderRadius: 8, minWidth: 140 }}
-                onClick={() => setTab("desc")}
+              className={`btn ${tab === "desc" ? "btn-warning text-white" : "btn-outline-light border"} fw-semibold nav-btn`}
+              style={{ borderRadius: 8, minWidth: 140 }}
+              onClick={() => setTab("desc")}
             >
-                Description
+              Description
             </button>
-
             <button
-                className={`btn ${tab === "faq" ? "btn-warning text-white" : "btn-outline-light border"} fw-semibold nav-btn`}
-                style={{ borderRadius: 8, minWidth: 140 }}
-                onClick={() => setTab("faq")}
+              className={`btn ${tab === "faq" ? "btn-warning text-white" : "btn-outline-light border"} fw-semibold nav-btn`}
+              style={{ borderRadius: 8, minWidth: 140 }}
+              onClick={() => setTab("faq")}
             >
-                FAQ
+              FAQ
             </button>
             {reviewsCount > 0 && (
               <button
@@ -955,220 +1034,223 @@ export default function ProductDetails() {
               </button>
             )}
           </div>
+          
           <div className="bg-whitep-4">
             {tab === "spec" && hasSpec && (
-            <>
+              <>
                 <h4 className="fw-bold mb-3">Specification</h4>
                 {specificationRows.length > 0 ? (
-                <div className="table-responsive spec-table-wrapper">
+                  <div className="table-responsive spec-table-wrapper">
                     <table className="table align-middle mb-0">
-                    <tbody>
+                      <tbody>
                         {specificationRows}
-                    </tbody>
+                      </tbody>
                     </table>
-                </div>
+                  </div>
                 ) : (
-                <div className="text-center py-5 text-muted">No specification found.</div>
+                  <div className="text-center py-5 text-muted">No specification found.</div>
                 )}
-            </>
+              </>
             )}
             {tab === "desc" && (
-            <>
+              <>
                 <h4 className="fw-bold mb-3">Description</h4>
                 <div dangerouslySetInnerHTML={{ __html: product.details || "<div class='text-muted'>No description found.</div>" }} />
-            </>
+              </>
             )}
             {tab === "faq" && (
-            <>
+              <>
                 <h4 className="fw-bold mb-3">FAQ</h4>
                 {faqs.length > 0 ? (
-                <div className="accordion" id="productFaqAccordion">
+                  <div className="accordion" id="productFaqAccordion">
                     {faqs.map((faq, idx) => (
-                    <div className="accordion-item" key={idx}>
+                      <div className="accordion-item" key={idx}>
                         <h2 className="accordion-header" id={`faq-heading-${idx}`}>
-                        <button
+                          <button
                             className={`accordion-button${idx !== 0 ? " collapsed" : ""}`}
                             type="button"
                             data-bs-toggle="collapse"
                             data-bs-target={`#faq-collapse-${idx}`}
                             aria-expanded={idx === 0 ? "true" : "false"}
                             aria-controls={`faq-collapse-${idx}`}
-                        >
+                          >
                             {faq.question}
-                        </button>
+                          </button>
                         </h2>
                         <div
-                        id={`faq-collapse-${idx}`}
-                        className={`accordion-collapse collapse${idx === 0 ? " show" : ""}`}
-                        aria-labelledby={`faq-heading-${idx}`}
-                        data-bs-parent="#productFaqAccordion"
+                          id={`faq-collapse-${idx}`}
+                          className={`accordion-collapse collapse${idx === 0 ? " show" : ""}`}
+                          aria-labelledby={`faq-heading-${idx}`}
+                          data-bs-parent="#productFaqAccordion"
                         >
-                        <div className="accordion-body">{faq.answer}</div>
+                          <div className="accordion-body">{faq.answer}</div>
                         </div>
-                    </div>
+                      </div>
                     ))}
-                </div>
+                  </div>
                 ) : (
-                <div className="text-center py-5 text-muted">No FAQs found for this product.</div>
+                  <div className="text-center py-5 text-muted">No FAQs found for this product.</div>
                 )}
-            </>
+              </>
             )}
-           {tab === "reviews" && (
-             <div>
-               <div className="d-flex flex-wrap align-items-center justify-content-between mb-4">
-                 <div className="d-flex align-items-center gap-4">
-                   <div style={{ fontSize: 48, fontWeight: 700, color: "#222" }}>
-                     {averageReview.toFixed(2)}
-                   </div>
-                   <div>
-                     <div style={{ fontSize: 24, color: "#F67535" }}>
-                       {"★".repeat(Math.round(averageReview))}{" "}
-                       <span style={{ color: "#bbb", fontSize: 18 }}>
-                         {"★".repeat(5 - Math.round(averageReview))}
-                       </span>
-                     </div>
-                     <div style={{ fontSize: 16, color: "#888" }}>
-                       {reviewsCount} Rating{reviewsCount > 1 ? "s" : ""}
-                     </div>
-                   </div>
-                 </div>
-                 <div style={{ minWidth: 200 }}>
-                   <div>Excellent <span className="ms-2">{ratingBreakdown[5]}</span></div>
-                   <div>Good <span className="ms-2">{ratingBreakdown[4]}</span></div>
-                   <div>Average <span className="ms-2">{ratingBreakdown[3]}</span></div>
-                   <div>Below Average <span className="ms-2">{ratingBreakdown[2]}</span></div>
-                   <div>Poor <span className="ms-2">{ratingBreakdown[1]}</span></div>
-                 </div>
-               </div>
-               <div className="bg-light rounded-3 py-2 px-3 mb-3 text-center fw-semibold" style={{ fontSize: 18 }}>
-                 Product Review
-               </div>
-               {reviews.length === 0 && (
-                 <div className="text-center text-muted py-5">No reviews found.</div>
-               )}
-               {reviews.map((review) => (
-                 <div key={review.id} className="d-flex align-items-start gap-3 py-3 border-bottom">
-                   <div>
-                     <img
-                       src={review.customer?.image_full_url?.path || "/user.png"}
-                       alt={review.customer?.name || "User"}
-                       style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover", border: "2px solid #eee" }}
-                     />
-                   </div>
-                   <div className="flex-grow-1">
-                     <div className="fw-bold">{review.customer?.name || "User"}</div>
-                     <div className="text-warning" style={{ fontSize: 16 }}>
-                       {"★".repeat(Math.round(review.rating))}
-                       <span className="text-muted" style={{ fontSize: 14 }}>
-                         {"★".repeat(5 - Math.round(review.rating))}
-                       </span>
-                       <span className="ms-2 text-dark">{review.rating} / 5</span>
-                     </div>
-                     <div className="mt-2">{review.comment}</div>
-                     {Array.isArray(review.attachment_full_url) && review.attachment_full_url.length > 0 && (
-                       <div className="d-flex gap-2 mt-2">
-                         {review.attachment_full_url.map((img, idx) => (
-                           <button
-                             key={img.key || idx}
-                             type="button"
-                             className="p-0 border-0 bg-transparent"
-                             style={{ outline: "none" }}
-                             onClick={() => handlePreview(review.attachment_full_url, idx)}
-                           >
-                             <img
-                               src={img.path}
-                               alt="Review"
-                               style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8, border: "1px solid #eee", cursor: "pointer" }}
-                             />
-                           </button>
-                         ))}
-                       </div>
-                     )}
-                   </div>
-                   <div className="text-end text-muted" style={{ minWidth: 100 }}>
-                     {review.created_at ? new Date(review.created_at).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "2-digit" }) : ""}
-                   </div>
-                 </div>
-               ))}
-              {/* Image Preview Modal */}
-              {previewImg && (
-                <div
-                  className="review-img-modal"
-                  tabIndex={-1}
-                  onClick={closePreview}
-                  style={{
-                    position: "fixed",
-                    top: 0,
-                    left: 0,
-                    width: "100vw",
-                    height: "100vh",
-                    background: "rgba(0,0,0,0.8)",
-                    zIndex: 99999,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <div
-                    style={{
-                      position: "relative",
-                      maxWidth: "90vw",
-                      maxHeight: "90vh",
-                      display: "flex",
-                      alignItems: "center",
-                    }}
-                    onClick={e => e.stopPropagation()}
-                  >
-                    <button
-                      type="button"
-                      className="btn btn-light rounded-circle"
-                      style={{ position: "absolute", left: -50, top: "50%", transform: "translateY(-50%)", zIndex: 2, fontSize: 24, width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center" }}
-                      onClick={showPrev}
-                      disabled={previewImg.list.length <= 1}
-                      tabIndex={0}
-                    >
-                      <i className="fa fa-chevron-left"></i>
-                    </button>
-                    <img
-                      src={previewImg.list[previewImg.idx]?.path}
-                      alt="Preview"
-                      style={{
-                        maxWidth: "80vw",
-                        maxHeight: "80vh",
-                        borderRadius: 12,
-                        boxShadow: "0 4px 32px #0008",
-                        background: "#fff",
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-light rounded-circle"
-                      style={{ position: "absolute", right: -50, top: "50%", transform: "translateY(-50%)", zIndex: 2, fontSize: 24, width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center" }}
-                      onClick={showNext}
-                      disabled={previewImg.list.length <= 1}
-                      tabIndex={0}
-                    >
-                      <i className="fa fa-chevron-right"></i>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger rounded-circle"
-                      style={{ position: "absolute", top: -20, right: -25, zIndex: 3, fontSize: 20, width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center" }}
-                      onClick={closePreview}
-                      tabIndex={0}
-                    >
-                      <i className="fa fa-times"></i>
-                    </button>
+            {tab === "reviews" && (
+              <div>
+                <div className="d-flex flex-wrap align-items-center justify-content-between mb-4">
+                  <div className="d-flex align-items-center gap-4">
+                    <div style={{ fontSize: 48, fontWeight: 700, color: "#222" }}>
+                      {averageReview.toFixed(2)}
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 24, color: "#F67535" }}>
+                        {"★".repeat(Math.round(averageReview))}{" "}
+                        <span style={{ color: "#bbb", fontSize: 18 }}>
+                          {"★".repeat(5 - Math.round(averageReview))}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 16, color: "#888" }}>
+                        {reviewsCount} Rating{reviewsCount > 1 ? "s" : ""}
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ minWidth: 200 }}>
+                    <div>Excellent <span className="ms-2">{ratingBreakdown[5]}</span></div>
+                    <div>Good <span className="ms-2">{ratingBreakdown[4]}</span></div>
+                    <div>Average <span className="ms-2">{ratingBreakdown[3]}</span></div>
+                    <div>Below Average <span className="ms-2">{ratingBreakdown[2]}</span></div>
+                    <div>Poor <span className="ms-2">{ratingBreakdown[1]}</span></div>
                   </div>
                 </div>
-              )}
-             </div>
-           )}
+                <div className="bg-light rounded-3 py-2 px-3 mb-3 text-center fw-semibold" style={{ fontSize: 18 }}>
+                  Product Review
+                </div>
+                {reviews.length === 0 && (
+                  <div className="text-center text-muted py-5">No reviews found.</div>
+                )}
+                {reviews.map((review) => (
+                  <div key={review.id} className="d-flex align-items-start gap-3 py-3 border-bottom">
+                    <div>
+                      <img
+                        src={review.customer?.image_full_url?.path || "/user.png"}
+                        alt={review.customer?.name || "User"}
+                        style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover", border: "2px solid #eee" }}
+                      />
+                    </div>
+                    <div className="flex-grow-1">
+                      <div className="fw-bold">{review.customer?.name || "User"}</div>
+                      <div className="text-warning" style={{ fontSize: 16 }}>
+                        {"★".repeat(Math.round(review.rating))}
+                        <span className="text-muted" style={{ fontSize: 14 }}>
+                          {"★".repeat(5 - Math.round(review.rating))}
+                        </span>
+                        <span className="ms-2 text-dark">{review.rating} / 5</span>
+                      </div>
+                      <div className="mt-2">{review.comment}</div>
+                      {Array.isArray(review.attachment_full_url) && review.attachment_full_url.length > 0 && (
+                        <div className="d-flex gap-2 mt-2">
+                          {review.attachment_full_url.map((img, idx) => (
+                            <button
+                              key={img.key || idx}
+                              type="button"
+                              className="p-0 border-0 bg-transparent"
+                              style={{ outline: "none" }}
+                              onClick={() => handlePreview(review.attachment_full_url, idx)}
+                            >
+                              <img
+                                src={img.path}
+                                alt="Review"
+                                style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8, border: "1px solid #eee", cursor: "pointer" }}
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="text-end text-muted" style={{ minWidth: 100 }}>
+                      {review.created_at ? new Date(review.created_at).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "2-digit" }) : ""}
+                    </div>
+                  </div>
+                ))}
+                
+                {/* Image Preview Modal */}
+                {previewImg && (
+                  <div
+                    className="review-img-modal"
+                    tabIndex={-1}
+                    onClick={closePreview}
+                    style={{
+                      position: "fixed",
+                      top: 0,
+                      left: 0,
+                      width: "100vw",
+                      height: "100vh",
+                      background: "rgba(0,0,0,0.8)",
+                      zIndex: 99999,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <div
+                      style={{
+                        position: "relative",
+                        maxWidth: "90vw",
+                        maxHeight: "90vh",
+                        display: "flex",
+                        alignItems: "center",
+                      }}
+                      onClick={e => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        className="btn btn-light rounded-circle"
+                        style={{ position: "absolute", left: -50, top: "50%", transform: "translateY(-50%)", zIndex: 2, fontSize: 24, width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center" }}
+                        onClick={showPrev}
+                        disabled={previewImg.list.length <= 1}
+                        tabIndex={0}
+                      >
+                        <i className="fa fa-chevron-left"></i>
+                      </button>
+                      <img
+                        src={previewImg.list[previewImg.idx]?.path}
+                        alt="Preview"
+                        style={{
+                          maxWidth: "80vw",
+                          maxHeight: "80vh",
+                          borderRadius: 12,
+                          boxShadow: "0 4px 32px #0008",
+                          background: "#fff",
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-light rounded-circle"
+                        style={{ position: "absolute", right: -50, top: "50%", transform: "translateY(-50%)", zIndex: 2, fontSize: 24, width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center" }}
+                        onClick={showNext}
+                        disabled={previewImg.list.length <= 1}
+                        tabIndex={0}
+                      >
+                        <i className="fa fa-chevron-right"></i>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger rounded-circle"
+                        style={{ position: "absolute", top: -20, right: -25, zIndex: 3, fontSize: 20, width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center" }}
+                        onClick={closePreview}
+                        tabIndex={0}
+                      >
+                        <i className="fa fa-times"></i>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
+        
         <div className="col-12 col-lg-4">
-            {/* recently viewed products place holder */}
-            {recentlyViewed.length > 0 && (
+          {/* recently viewed products place holder */}
+          {recentlyViewed.length > 0 && (
             <div className="bg-white p-3">
               <h5 className="fw-bold mb-3">
                 <i className="fas fa-history me-2" style={{ color: "#F67535" }}></i>Recently Viewed
@@ -1204,7 +1286,7 @@ export default function ProductDetails() {
         </div>
       </div>
 
-      {/* ✅ Related Products Section */}
+      {/* Related Products Section */}
       {relatedProducts.length > 0 && (
         <div className="row mt-5">
           <div className="col-12">
@@ -1413,15 +1495,15 @@ export default function ProductDetails() {
         </div>
       )}
       <style>{`
-      .spec-table-wrapper {
-        border-radius: .75rem;
-        border: 1px solid #e5e7eb;
-      }
+        .spec-table-wrapper {
+          border-radius: .75rem;
+          border: 1px solid #e5e7eb;
+        }
 
-      .spec-table-wrapper table tr :nth-child(odd) {
-        background-color: #fafafa;
-        border-right: 1px solid #e5e7eb;
-      }
+        .spec-table-wrapper table tr :nth-child(odd) {
+          background-color: #fafafa;
+          border-right: 1px solid #e5e7eb;
+        }
 
         .product-zoom-img {
           transition: transform 0.2s;
@@ -1431,7 +1513,7 @@ export default function ProductDetails() {
           z-index: 2;
         }
         .nav-btn {
-        color:#333;
+          color:#333;
           transition: background-color 0.2s, color 0.2s, border-color 0.2s;
         }
         .nav-btn:hover {
@@ -1462,16 +1544,16 @@ export default function ProductDetails() {
           border-radius: 6px;
           margin-left: 6px;
         }
-     .review-img-modal {
-       animation: fadeIn .15s;
-     }
-     @keyframes fadeIn {
-       from { opacity: 0; }
-       to { opacity: 1; }
-     }
-      .review-img-thumb:hover {
-        box-shadow: 0 0 0 2px #F67535;
-      }
+        .review-img-modal {
+          animation: fadeIn .15s;
+        }
+        @keyframes fadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        .review-img-thumb:hover {
+          box-shadow: 0 0 0 2px #F67535;
+        }
       `}</style>
     </div>
   );
