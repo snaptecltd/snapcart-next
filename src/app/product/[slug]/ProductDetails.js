@@ -556,12 +556,10 @@ export default function ProductDetails() {
     return {
       name: colorName,
       image: colorImage?.image_name?.path,
-      code: product.colors_formatted?.find(f => 
-        normalizeString(f.name) === normalizeString(colorName)
-      )?.code || "#000000",
+      code: colorImage?.color_code,
     };
   }).filter(Boolean);
-
+  
   // Price calculation
   const { price, oldPrice } = calculatePrice();
 
