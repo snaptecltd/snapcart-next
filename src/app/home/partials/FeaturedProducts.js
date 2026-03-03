@@ -48,7 +48,7 @@ export default function FeaturedProducts() {
 
   // API response: {products: [...]}
   const products = data?.products ?? [];
-
+console.log("Featured Products Data:", products[2]);
   const scrollByCards = (dir = 1) => {
     const el = sliderRef.current;
     if (!el) return;
