@@ -9,10 +9,17 @@ import Brands from './home/partials/Brands';
 import BottomTextCard from './home/partials/BottomTextCard';
 import FeaturedDeals from './home/partials/FeaturedDeals';
 
-export const metadata = {
-  title: 'Home - Snapcart',
-  description: 'Welcome to Snapcart, your one-stop shop for all your needs. Discover our featured products, latest arrivals, and exclusive deals.',
-};
+import { getGlobalConfig } from '@/lib/api/global.service';
+
+export async function generateMetadata() {
+  const config = await getGlobalConfig();
+  const company = config?.company_name || 'Snapcart';
+
+  return {
+    title: `Home - ${company}`,
+    description: `Welcome to ${company}, your one-stop shop for all your needs. Discover our featured products, latest arrivals, and exclusive deals.`,
+  };
+}
 
 export default function HomePage() {
   return (
