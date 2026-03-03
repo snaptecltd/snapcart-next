@@ -115,35 +115,50 @@ export default function ProductDetails() {
     return variation || null;
   };
 
-  // Helper function to get default selections based on is_default variation
-  const getDefaultSelections = () => {
-    if (!product?.variation) return { color: null, options: {} };
+  // Function to get default selections from product data
+  const getDefaultSelectionsFromData = (productData) => {
+    if (!productData?.variation) return { color: null, options: {} };
     
     // Find default variation (is_default = 1)
-    const defaultVariation = product.variation.find(v => Number(v.is_default) === 1) || product.variation[0];
+    const defaultVariation = productData.variation.find(v => Number(v.is_default) === 1) || productData.variation[0];
+    
     if (!defaultVariation) return { color: null, options: {} };
+    
+    console.log("Default variation found:", defaultVariation);
     
     const defaultOptions = {};
     const variationParts = defaultVariation.type.split("-");
     
-    // Check if first part is a color
+    console.log("Variation parts:", variationParts);
+    
+    // First part is always the color
     let defaultColor = null;
-    if (product.colors?.length > 0) {
-      const firstPart = variationParts[0];
-      const matchedColor = product.colors.find(c => 
-        normalizeString(c) === normalizeString(firstPart)
+    if (productData.colors?.length > 0 && variationParts.length > 0) {
+      const colorPart = variationParts[0];
+      // Find matching color from colors array (case-insensitive, ignore spaces)
+      const matchedColor = productData.colors.find(c => 
+        normalizeString(c) === normalizeString(colorPart)
       );
       if (matchedColor) {
         defaultColor = matchedColor;
-        variationParts.shift(); // Remove color from parts
+        console.log("Default color found:", defaultColor);
       }
     }
     
-    // Map remaining parts to choice options
-    if (product.choice_options) {
-      product.choice_options.forEach((choice, index) => {
-        if (variationParts[index]) {
-          defaultOptions[choice.name] = variationParts[index];
+    // Remaining parts are choice options in order
+    if (productData.choice_options && variationParts.length > 1) {
+      // Skip the first part (color), map remaining to choice options
+      productData.choice_options.forEach((choice, index) => {
+        const optionIndex = index + 1; // +1 because first part is color
+        if (variationParts[optionIndex]) {
+          // Check if this option value exists in the choice options list
+          const optionExists = choice.options.some(opt => 
+            normalizeString(opt) === normalizeString(variationParts[optionIndex])
+          );
+          if (optionExists) {
+            defaultOptions[choice.name] = variationParts[optionIndex];
+            console.log(`Default option for ${choice.name}:`, variationParts[optionIndex]);
+          }
         }
       });
     }
@@ -153,9 +168,12 @@ export default function ProductDetails() {
 
   // Main product fetch effect
   useEffect(() => {
-    if (!slug || !mounted || product !== null) return;
+    if (!slug || !mounted) return;
+    
+    setProduct(null); // Clear product to show loading
     
     getProductDetails(slug).then((data) => {
+      console.log("Product data received:", data);
       setProduct(data);
 
       if (data?.images_full_url?.length) setMainImg(data.images_full_url[0].path);
@@ -167,7 +185,9 @@ export default function ProductDetails() {
 
       // Set default selections based on is_default variation
       if (data?.variation?.length > 0) {
-        const { color, options } = getDefaultSelections();
+        const { color, options } = getDefaultSelectionsFromData(data);
+        
+        console.log("Default selections to apply:", { color, options });
         
         // Set default color
         if (color) {
@@ -181,7 +201,7 @@ export default function ProductDetails() {
             setMainImg(colorImage.image_name.path);
           }
         } else if (data.color_images_full_url_for_api?.length > 0) {
-          // If no default color but colors exist, select first
+          // Fallback: if no default color but colors exist, select first
           setSelectedColor(data.color_images_full_url_for_api[0].color);
         }
         
@@ -223,13 +243,18 @@ export default function ProductDetails() {
         viewed = viewed.slice(0, 5);
         localStorage.setItem("snapcart_recently_viewed", JSON.stringify(viewed));
       }
+    }).catch(error => {
+      console.error("Error fetching product:", error);
     });
-  }, [slug, mounted, product]);
+  }, [slug, mounted]);
 
   // Update selectedVariationData when selectedOptions or selectedColor changes
   useEffect(() => {
     if (product) {
+      console.log("Selected options changed:", selectedOptions);
+      console.log("Selected color changed:", selectedColor);
       const variation = findVariationFromOptions(selectedOptions, selectedColor);
+      console.log("Found variation:", variation);
       setSelectedVariationData(variation);
     }
   }, [selectedOptions, selectedColor, product]);
@@ -310,7 +335,7 @@ export default function ProductDetails() {
 
   // Calculate price with discount
   const calculatePrice = () => {
-    if (!product) return { price: 0, oldPrice: null, discount: 0 };
+    if (!product) return { price: 0, oldPrice: null };
 
     let price = product.unit_price;
     let oldPrice = null;
