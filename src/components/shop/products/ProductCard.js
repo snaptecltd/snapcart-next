@@ -8,10 +8,59 @@ import { toast } from "react-toastify";
 import { useRouter } from "next/navigation";
 import { getDisplayProductData } from "@/utils/productDisplay";
 
+// Helper function to normalize strings (lowercase and remove spaces)
+const normalizeString = (str) => {
+  return String(str || "").toLowerCase().replace(/\s+/g, '');
+};
+
 export default function ProductCard({ p }) {
   if (!p) return null;
 
   const router = useRouter();
+
+  /* ==============================
+     🔥 Get Default Variation Data
+  ===============================*/
+  const getDefaultVariationData = () => {
+    if (!p?.variation || p.variation.length === 0) return null;
+    
+    // Find default variation (is_default = 1)
+    const defaultVariation = p.variation.find(v => Number(v.is_default) === 1) || p.variation[0];
+    
+    if (!defaultVariation) return null;
+    
+    const variationParts = defaultVariation.type.split("-");
+    
+    // Extract color if exists
+    let defaultColor = null;
+    if (p.colors?.length > 0 && variationParts.length > 0) {
+      const colorPart = variationParts[0];
+      const matchedColor = p.colors.find(c => 
+        normalizeString(c) === normalizeString(colorPart)
+      );
+      if (matchedColor) {
+        defaultColor = matchedColor;
+      }
+    }
+    
+    // Extract choice options
+    const defaultOptions = {};
+    if (p.choice_options && variationParts.length > 1) {
+      const colorOffset = p.colors?.length > 0 ? 1 : 0;
+      p.choice_options.forEach((choice, index) => {
+        const optionIndex = index + colorOffset;
+        if (variationParts[optionIndex]) {
+          defaultOptions[choice.name] = variationParts[optionIndex];
+        }
+      });
+    }
+    
+    return {
+      variation: defaultVariation,
+      color: defaultColor,
+      options: defaultOptions
+    };
+  };
 
   /* ==============================
      🔥 Reusable Display Logic
@@ -32,15 +81,6 @@ export default function ProductCard({ p }) {
   const name = p?.name || "Product";
 
   /* ==============================
-     🔥 Action Button Visibility
-  ===============================*/
-
-  const hasVariations = (p?.variation || []).length > 0;
-  const hasColors = (p?.colors || []).length > 0;
-  const showActionButtons =
-    !hasVariations && !hasColors && currentStock > 0;
-
-  /* ==============================
      🔥 Cart Logic
   ===============================*/
 
@@ -52,12 +92,55 @@ export default function ProductCard({ p }) {
 
     setAdding(true);
     try {
-      await addToCart({ id: p.id, quantity: 1 });
+      const payload = {
+        id: p.id,
+        quantity: 1,
+      };
+
+      // Add guest_id if not authenticated
+      const token = typeof window !== "undefined" ? localStorage.getItem("snapcart_token") : null;
+      if (!token) {
+        const guestId = localStorage.getItem("guest_id");
+        if (guestId) payload.guest_id = guestId;
+      }
+
+      // For variable products, add default variation data
+      const defaultData = getDefaultVariationData();
+      
+      if (defaultData) {
+        // Add color if available
+        if (defaultData.color) {
+          payload.color = defaultData.color;
+        }
+        
+        // Add variant (combined variation string)
+        payload.variant = defaultData.variation.type;
+        
+        // Add individual choice options
+        if (p.choice_options && Object.keys(defaultData.options).length > 0) {
+          p.choice_options.forEach((choice) => {
+            const optionValue = defaultData.options[choice.name];
+            if (optionValue) {
+              payload[choice.name] = optionValue;
+            }
+          });
+        }
+      }
+
+      // Remove undefined/null fields
+      Object.keys(payload).forEach(
+        (k) => (payload[k] === undefined || payload[k] === null) && delete payload[k]
+      );
+
+      console.log("Add to Cart Payload:", payload); // For debugging
+
+      await addToCart(payload);
       toast.success("Added to cart!");
       window.dispatchEvent(new Event("snapcart-auth-change"));
 
       if (redirect) router.push("/cart");
-    } catch {
+    } catch (error) {
+      console.error("Add to Cart Error:", error);
       toast.error("Failed to add to cart.");
     }
     setAdding(false);
@@ -227,28 +310,26 @@ export default function ProductCard({ p }) {
         </div>
       </Link>
 
-      {/* Action Buttons */}
-      {showActionButtons && (
-        <div className="position-absolute bottom-0 start-0 end-0 p-2 bg-white border-top d-flex gap-2">
-          <button
-            className="btn btn-sm fw-bold flex-grow-1 rounded-pill text-white"
-            style={{ background: "#F67535" }}
-            onClick={(e) => handleAddToCart(e, true)}
-            disabled={adding}
-          >
-            {adding ? "Adding..." : "Shop Now"}
-          </button>
+      {/* Action Buttons - Always visible for all products */}
+      <div className="position-absolute bottom-0 start-0 end-0 p-2 bg-white border-top d-flex gap-2">
+        <button
+          className="btn btn-sm fw-bold flex-grow-1 rounded-pill text-white"
+          style={{ background: "#F67535" }}
+          onClick={(e) => handleAddToCart(e, true)}
+          disabled={adding || currentStock < 1}
+        >
+          {adding ? "Adding..." : "Shop Now"}
+        </button>
 
-          <button
-            className="btn btn-sm btn-outline-secondary rounded-pill d-flex align-items-center justify-content-center"
-            style={{ width: 40 }}
-            onClick={(e) => handleAddToCart(e)}
-            disabled={adding}
-          >
-            <i className="fas fa-shopping-cart"></i>
-          </button>
-        </div>
-      )}
+        <button
+          className="btn btn-sm btn-outline-secondary rounded-pill d-flex align-items-center justify-content-center"
+          style={{ width: 40 }}
+          onClick={(e) => handleAddToCart(e)}
+          disabled={adding || currentStock < 1}
+        >
+          <i className="fas fa-shopping-cart"></i>
+        </button>
+      </div>
     </div>
   );
 }

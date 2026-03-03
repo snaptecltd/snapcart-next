@@ -8,6 +8,11 @@ export function getDisplayProductData(product) {
   let discountType = product?.discount_type;
   let stock = product?.current_stock ?? 0;
 
+  // Helper function to normalize strings (lowercase and remove spaces)
+  const normalizeString = (str) => {
+    return String(str || "").toLowerCase().replace(/\s+/g, '');
+  };
+
   // 🔥 Variation logic
   if (Array.isArray(product?.variation) && product.variation.length > 0) {
     selectedVariation =
@@ -35,7 +40,7 @@ export function getDisplayProductData(product) {
     saveText = `${discount}% OFF`;
   }
 
-  // 🔥 Image logic
+  // 🔥 Image logic - Updated to use normalized color names
   let image = product?.thumbnail_full_url?.path;
 
   if (
@@ -43,15 +48,18 @@ export function getDisplayProductData(product) {
     product?.color_images_full_url_for_api?.length > 0
   ) {
     const variationType = selectedVariation.type;
-    const colorName = variationType.split("-")[0];
-
+    const colorName = variationType.split("-")[0]; // Get the color part from variation type
+    
+    // Normalize the color name from variation (remove spaces, lowercase)
+    const normalizedColorFromVar = normalizeString(colorName);
+    
+    // Find matching color image by normalizing both sides
     const matchedColor = product.color_images_full_url_for_api.find(c => {
-      const formatted = product.colors_formatted?.find(
-        cf => cf.name === colorName
-      );
-      return formatted && formatted.code === "#" + c.color;
+      // Normalize the color from API response
+      const normalizedApiColor = normalizeString(c.color);
+      return normalizedApiColor === normalizedColorFromVar;
     });
-
+    
     if (matchedColor?.image_name?.path) {
       image = matchedColor.image_name.path;
     }
