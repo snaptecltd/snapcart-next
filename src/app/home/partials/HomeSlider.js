@@ -12,7 +12,7 @@ function Skeleton() {
   return (
     <div className="row g-3 mb-3 align-items-stretch">
       {/* LEFT: Skeleton Carousel */}
-      <div className="col-12 col-md-8 col-lg-8 d-flex">
+      <div className="col-12 col-md-8 col-lg-8 p-0 d-flex">
         <div
           className="rounded-3 w-100"
           style={{
@@ -57,12 +57,22 @@ export default function HomeSlider() {
   });
 
   const [isClient, setIsClient] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const carouselRef = useRef(null);
 
   // Initialize client-side state
   useEffect(() => {
     setIsClient(true);
+    checkMobile();
+    
+    // Add resize listener
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
   }, []);
+
+  const checkMobile = () => {
+    setIsMobile(window.innerWidth <= 991);
+  };
 
   // Initialize Bootstrap carousel only on client side
   useEffect(() => {
@@ -150,11 +160,24 @@ export default function HomeSlider() {
         .carousel-control-next {
           right: 16px;
         }
+        /* Mobile styles (up to 991px) */
+        @media (max-width: 991px) {
+          .custom-carousel-control {
+            width: 1.75rem;
+            height: 1.75rem;
+          }
+          .carousel-control-prev {
+            left: 8px;
+          }
+          .carousel-control-next {
+            right: 8px;
+          }
+        }
       `}</style>
       
       <div className="row g-3 mb-3">
-        {/* LEFT: Carousel */}
-        <div className="col-12 col-md-8 col-lg-8">
+        {/* LEFT: Carousel - Full width on mobile */}
+        <div className={`${isMobile ? 'col-12' : 'col-12 col-md-8 col-lg-8 p-0'}`}>
           <div
             {...handlers}
             ref={carouselRef}
@@ -162,7 +185,6 @@ export default function HomeSlider() {
             className="carousel slide position-relative"
             data-bs-ride="carousel"
             style={{
-              minHeight: "220px",
               cursor: "grab",
               userSelect: "none",
             }}
@@ -234,37 +256,71 @@ export default function HomeSlider() {
           </div>
         </div>
 
-        {/* RIGHT: Two Banners */}
-        <div className="col-12 col-md-4 col-lg-4 d-flex flex-column gap-3">
-          <div className="d-flex flex-row flex-md-column gap-3">          
-            {sidebanners.map((banner, idx) => (
-              <Link 
-                href={banner.link || "/product/galaxy-watch"} 
-                className="flex-fill" 
-                key={banner.id || idx}
-              >
-                <div className="position-relative w-100 home-slider-banner">
-                  <img
-                    src={banner.photo_full_url?.path || "/side1.webp"}
-                    alt={banner.title || "Side Banner"}
-                    className="rounded-3 object-fit-contain"
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      minHeight: "156px",
-                      objectFit: "contain",
-                      display: "block",
-                    }}
-                    loading="lazy"
-                    onError={(e) => {
-                      e.target.src = "/side1.webp";
-                    }}
-                  />
-                </div>
-              </Link>          
-            ))}
+        {/* RIGHT: Two Banners - Hidden on mobile, shown on desktop */}
+        {!isMobile && (
+          <div className="col-12 col-md-4 col-lg-4 d-flex flex-column gap-3">
+            <div className="d-flex flex-row flex-md-column gap-3">          
+              {sidebanners.map((banner, idx) => (
+                <Link 
+                  href={banner.link || "/product/galaxy-watch"} 
+                  className="flex-fill" 
+                  key={banner.id || idx}
+                >
+                  <div className="position-relative w-100 home-slider-banner">
+                    <img
+                      src={banner.photo_full_url?.path || "/side1.webp"}
+                      alt={banner.title || "Side Banner"}
+                      className="rounded-3 object-fit-contain"
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        minHeight: "156px",
+                        objectFit: "contain",
+                        display: "block",
+                      }}
+                      loading="lazy"
+                      onError={(e) => {
+                        e.target.src = "/side1.webp";
+                      }}
+                    />
+                  </div>
+                </Link>          
+              ))}
+            </div>
           </div>
-        </div>
+        )}
+        
+        {/* Mobile: Add side banners below carousel (optional) */}
+        {isMobile && (
+          <div className="col-12 mt-3">
+            <div className="row g-3">
+              {sidebanners.map((banner, idx) => (
+                <div className="col-6" key={banner.id || idx}>
+                  <Link href={banner.link || "/product/galaxy-watch"}>
+                    <div className="position-relative w-100">
+                      <img
+                        src={banner.photo_full_url?.path || "/side1.webp"}
+                        alt={banner.title || "Side Banner"}
+                        className="rounded-3"
+                        style={{
+                          width: "100%",
+                          height: "auto",
+                          aspectRatio: "16/9",
+                          objectFit: "cover",
+                          display: "block",
+                        }}
+                        loading="lazy"
+                        onError={(e) => {
+                          e.target.src = "/side1.webp";
+                        }}
+                      />
+                    </div>
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </>
   );

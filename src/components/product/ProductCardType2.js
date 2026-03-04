@@ -29,12 +29,9 @@ export default function ProductCard2({ product }) {
   return (
     <div className="card h-100 card-shadow border rounded-3xl overflow-hidden">
       <Link href={href} className="text-decoration-none text-dark">
-        <div className="p-3 d-flex flex-row align-items-center gap-3">
+        <div className="p-2 row gap-3">
 
-          <div
-            className="bg-white rounded-4 d-flex align-items-center justify-content-center"
-            style={{ height: 100, width: 100 }}
-          >
+          <div className="col-4 bg-white rounded-4 d-flex align-items-center justify-content-center" style={{ height: 100, width: 100 }}>
             {thumb ? (
               <img
                 src={thumb}
@@ -51,8 +48,8 @@ export default function ProductCard2({ product }) {
             )}
           </div>
 
-          <div className="mt-3 flex-grow-1">
-            <div className="fw-semibold" style={{ minHeight: 44 }}>
+          <div className="col-8 mt-3 flex-grow-1">
+            <div className="fw-semibold clamp-2" style={{ minHeight: 44 }}>
               {name}
             </div>
 

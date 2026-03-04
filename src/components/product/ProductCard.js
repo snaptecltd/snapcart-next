@@ -105,7 +105,7 @@ export default function ProductCard({ product }) {
 
       <Link href={href} className="text-decoration-none text-dark">
         <div className="p-3">
-          <div className="bg-white rounded-4 d-flex align-items-center justify-content-center">
+          <div className="bg-white rounded-4 d-flex align-items-center justify-content-center max-h-200">
             {thumb ? (
               <img
                 src={thumb}
@@ -116,6 +116,7 @@ export default function ProductCard({ product }) {
                   width: "90%",
                 }}
                 loading="lazy"
+                className="max-h-200"
               />
             ) : (
               <div className="border rounded-3 w-100 h-100" />
@@ -123,33 +124,35 @@ export default function ProductCard({ product }) {
           </div>
 
           <div className="mt-3">
-            <div className="fw-semibold" style={{ fontSize: 16 }}>
+            <div className="fw-semibold clamp-2" style={{ fontSize: 16 }}>
               {name}
-            </div>
-
-            <div className="mt-2 fw-bold" style={{ fontSize: 16 }}>
-              {moneyBDT(price)}
-            </div>
-
-            <div className="d-flex align-items-center gap-2 mt-2">
-              {oldPrice && (
-                <div className="text-muted text-decoration-line-through small">
-                  {moneyBDT(oldPrice)}
-                </div>
-              )}
-
-              {saveText && (
-                <span
-                  className="badge rounded-pill text-success px-3 py-2"
-                  style={{ background: "#DCFCE7" }}
-                >
-                  {saveText}
-                </span>
-              )}
             </div>
           </div>
         </div>
       </Link>
+
+      <div className="mt-auto px-3 pb-3">
+        <div className="fw-bold" style={{ fontSize: 16 }}>
+          {moneyBDT(price)}
+        </div>
+
+        <div className="d-flex align-items-center gap-2 mt-2">
+          {oldPrice && (
+            <div className="text-muted text-decoration-line-through small">
+              {moneyBDT(oldPrice)}
+            </div>
+          )}
+
+          {saveText && (
+            <span
+              className="badge rounded-pill text-success px-3 py-2"
+              style={{ background: "#DCFCE7" }}
+            >
+              {saveText}
+            </span>
+          )}
+        </div>
+      </div>
 
       <button
         className="btn btn-light border-0 position-absolute"
