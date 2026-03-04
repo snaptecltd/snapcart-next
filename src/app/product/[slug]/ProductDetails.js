@@ -757,10 +757,22 @@ export default function ProductDetails() {
                   SKU: {selectedVariationData?.sku || product.code}
                 </span>
               </div>
-              {/* Short details */}
-              {product.short_details && (
-                <div className="my-3" dangerouslySetInnerHTML={{ __html: product.short_details }} />
-              )}
+              <div className="w-100">
+                {/* Short details */}
+                {product.short_details && (
+                  <div 
+                    className="my-3" 
+                    dangerouslySetInnerHTML={{ __html: product.short_details }}
+                    style={{ 
+                      wordWrap: "break-word", 
+                      overflowWrap: "break-word", 
+                      whiteSpace: "normal",
+                      width: "100%",
+                      maxWidth: "100%"
+                    }}
+                  />
+                )}
+              </div>
             </div>
           
             <div className="bg-white rounded-4 p-4 my-3 shadow-sm border h-100 d-flex flex-column">
