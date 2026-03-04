@@ -269,11 +269,11 @@ export default function ProductCard({ p }) {
               alt={name}
               style={{
                 maxWidth: "100%",
-                maxHeight: "100%",
                 objectFit: "contain",
                 width: "80%",
               }}
               loading="lazy"
+              className="max-h-200"
             />
           </div>
 

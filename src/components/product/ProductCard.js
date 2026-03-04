@@ -116,6 +116,7 @@ export default function ProductCard({ product }) {
                   width: "90%",
                 }}
                 loading="lazy"
+                className="max-h-200"
               />
             ) : (
               <div className="border rounded-3 w-100 h-100" />
