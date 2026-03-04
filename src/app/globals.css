@@ -78,6 +78,18 @@ body {
   padding: 0;
   margin: 0;
 }
+
+.clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.max-h-200 {
+  max-height: 200px;
+}
+
 .Header-module__KppamW__icon_btn i{
   color: #fff;;
 }
