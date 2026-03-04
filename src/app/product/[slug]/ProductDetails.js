@@ -1380,155 +1380,453 @@ export default function ProductDetails() {
             className="emi-modal"
             onClick={e => e.stopPropagation()}
             style={{
-              maxWidth: 800,
-              width: "100%",
+              width: "95%",
+              maxWidth: 900,
+              maxHeight: "90vh",
               background: "#fff",
               borderRadius: 16,
               boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
-              padding: 0,
               display: "flex",
-              minHeight: 400,
+              flexDirection: window.innerWidth < 768 ? "column" : "row",
               zIndex: 9999,
               position: "fixed",
               top: "50%",
               left: "50%",
-              transform: "translate(-50%, -50%)"
+              transform: "translate(-50%, -50%)",
+              overflow: "hidden"
             }}
           >
-            {/* Left: Bank List */}
-            <div style={{ width: 315, borderRight: "1px solid #eee", padding: 24, overflowY: "auto" }}>
-              <div className="fw-bold mb-3" style={{ fontSize: 18 }}>EMI Banks</div>
-              {emiLoading ? (
-                <div className="text-center py-4">
-                  <div className="spinner-border text-primary" />
-                </div>
-              ) : (
-                <ul className="list-unstyled m-0 p-0" style={{ maxHeight: 350, overflowY: "auto" }}>
-                  {emiBanks.map(bank => (
-                    <li key={bank.id}>
+            {/* Left Section - Banks */}
+            <div style={{ 
+              width: window.innerWidth < 768 ? "100%" : 315,
+              borderRight: window.innerWidth < 768 ? "none" : "1px solid #eee",
+              borderBottom: window.innerWidth < 768 ? "1px solid #eee" : "none",
+              display: "flex",
+              flexDirection: "column",
+              maxHeight: window.innerWidth < 768 ? "35%" : "100%",
+              background: "#fff"
+            }}>
+              {/* Banks Header */}
+              <div style={{ 
+                padding: "16px",
+                borderBottom: "1px solid #eee",
+                background: "#fff",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center"
+              }}>
+                <div className="fw-bold" style={{ fontSize: 16 }}>EMI Banks</div>
+                <button 
+                  className="btn-close d-md-none" 
+                  onClick={() => setEmiModalOpen(false)}
+                  aria-label="Close"
+                ></button>
+              </div>
+
+              {/* Scrollable Bank List - Vertical Scroll for Mobile */}
+              <div style={{ 
+                overflowY: "auto",
+                padding: "12px",
+                flex: 1,
+                maxHeight: window.innerWidth < 768 ? "calc(35vh - 60px)" : "auto"
+              }}>
+                {emiLoading ? (
+                  <div className="text-center py-4">
+                    <div className="spinner-border text-primary" size="sm" />
+                  </div>
+                ) : (
+                  <div style={{ 
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "8px"
+                  }}>
+                    {emiBanks.map(bank => (
                       <button
-                        className={`w-100 text-start btn btn-sm mb-2 ${selectedBank?.id === bank.id ? "btn-warning text-white" : "btn-light border"}`}
+                        key={bank.id}
+                        className={`w-100 btn ${selectedBank?.id === bank.id ? "btn-warning text-white" : "btn-outline-secondary"}`}
                         style={{
                           borderRadius: 8,
                           fontWeight: 500,
-                          fontSize: 15,
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis"
+                          fontSize: 14,
+                          padding: "12px",
+                          textAlign: "left",
+                          border: selectedBank?.id === bank.id ? "none" : "1px solid #dee2e6",
+                          whiteSpace: "normal",
+                          wordBreak: "break-word",
+                          minHeight: "48px"
                         }}
                         onClick={() => {
                           setSelectedBank(bank);
                           setSelectedPlan(null);
                         }}
                       >
-                        {bank.name}
-                        {bank.is_online ? <span className="badge bg-info ms-2">Online</span> : ""}
+                        <span>{bank.name}</span>
+                        {bank.is_online && <span className="badge bg-info ms-2" style={{ fontSize: 10 }}>Online</span>}
                       </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-            {/* Right: Plans */}
-            <div style={{ flex: 1, padding: 24, minWidth: 0 }}>
-              <div className="d-flex justify-content-between align-items-center mb-3">
-                <div className="fw-bold" style={{ fontSize: 18 }}>
+
+            {/* Right Section - Plans */}
+            <div style={{ 
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
+              maxHeight: window.innerWidth < 768 ? "65%" : "100%",
+              background: "#f8f9fa"
+            }}>
+              {/* Plans Header */}
+              <div style={{ 
+                padding: "16px",
+                borderBottom: "1px solid #dee2e6",
+                background: "#fff",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center"
+              }}>
+                <div className="fw-bold" style={{ fontSize: 16 }}>
                   {selectedBank ? selectedBank.name : "Select a Bank"}
                 </div>
-                <button className="btn btn-sm btn-outline-secondary" onClick={() => setEmiModalOpen(false)}>
+                <button 
+                  className="btn btn-sm btn-outline-secondary d-none d-md-block" 
+                  onClick={() => setEmiModalOpen(false)}
+                >
                   <i className="fas fa-times"></i>
                 </button>
               </div>
-              {selectedBank ? (
-                <>
-                  <div className="mb-3">
-                    <label className="form-label fw-semibold">Product Price (৳)</label>
-                    <input
-                      type="number"
-                      className="form-control"
-                      value={emiPrice}
-                      min={1}
-                      onChange={e => setEmiPrice(Number(e.target.value) || 1)}
-                      style={{ maxWidth: 200 }}
-                    />
-                  </div>
-                  <div>
-                    <div className="fw-semibold mb-2">Available EMI Plans:</div>
-                    <div className="table-responsive">
-                      <table className="table table-bordered align-middle mb-0">
-                        <thead>
-                          <tr>
-                            <th>Tenure (Months)</th>
-                            <th>Charge (%)</th>
-                            <th>EMI (৳/mo)</th>
-                            <th>Effective Cost (৳)</th>
-                            <th></th>
-                          </tr>
-                        </thead>
-                        <tbody>
+
+              {/* Scrollable Content */}
+              <div style={{ 
+                overflowY: "auto",
+                padding: "16px",
+                flex: 1
+              }}>
+                {selectedBank ? (
+                  <>
+                    {/* Price Input - Full width on mobile */}
+                    <div className="mb-4">
+                      <label className="form-label fw-semibold" style={{ fontSize: 14 }}>Product Price (৳)</label>
+                      <input
+                        type="number"
+                        className="form-control"
+                        value={emiPrice}
+                        min={1}
+                        onChange={e => setEmiPrice(Number(e.target.value) || 1)}
+                        style={{ 
+                          width: "100%",
+                          maxWidth: window.innerWidth < 768 ? "100%" : "200px",
+                          padding: "10px 12px"
+                        }}
+                      />
+                    </div>
+
+                    {/* Mobile Optimized EMI Cards Grid */}
+                    {window.innerWidth < 768 ? (
+                      <div>
+                        <div className="fw-semibold mb-3" style={{ fontSize: 14 }}>Available EMI Plans:</div>
+                        <div className="row g-2">
                           {selectedBank.plans.map(plan => {
                             const { emi, effectiveCost } = calcEmi(plan, emiPrice);
+                            const isSelected = selectedPlan?.id === plan.id;
+                            
                             return (
-                              <tr key={plan.id} className={selectedPlan?.id === plan.id ? "table-warning" : ""}>
-                                <td>{plan.tenure_months}</td>
-                                <td>{plan.charge_percent}</td>
-                                <td>{emi ? emi.toLocaleString("en-BD", { maximumFractionDigits: 2 }) : "-"}</td>
-                                <td>{effectiveCost ? effectiveCost.toLocaleString("en-BD", { maximumFractionDigits: 2 }) : "-"}</td>
-                                <td>
-                                  <button
-                                    className={`btn btn-sm ${selectedPlan?.id === plan.id ? "btn-warning text-white" : "btn-outline-warning"}`}
-                                    onClick={() => setSelectedPlan(plan)}
-                                  >
-                                    {selectedPlan?.id === plan.id ? "Selected" : "Select"}
-                                  </button>
-                                </td>
-                              </tr>
+                              <div key={plan.id} className="col-6">
+                                <div
+                                  className={`p-2 rounded-3 border ${isSelected ? 'border-warning bg-warning-subtle' : 'border-light bg-white'}`}
+                                  onClick={() => setSelectedPlan(plan)}
+                                  style={{
+                                    cursor: "pointer",
+                                    transition: "all 0.2s",
+                                    boxShadow: isSelected ? "0 2px 8px rgba(246, 117, 53, 0.15)" : "0 1px 3px rgba(0,0,0,0.05)",
+                                    height: "100%",
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    position: "relative",
+                                    padding: "12px 8px"
+                                  }}
+                                >
+                                  {/* Selected Badge */}
+                                  {isSelected && (
+                                    <div style={{
+                                      position: "absolute",
+                                      top: -2,
+                                      right: -2,
+                                      background: "#ffc107",
+                                      color: "#000",
+                                      fontSize: 10,
+                                      padding: "2px 6px",
+                                      borderRadius: "12px",
+                                      fontWeight: "bold"
+                                    }}>
+                                      Selected
+                                    </div>
+                                  )}
+
+                                  {/* Tenure and Charge */}
+                                  <div className="d-flex justify-content-between align-items-center mb-2">
+                                    <span className="fw-bold" style={{ fontSize: 15 }}>{plan.tenure_months}m</span>
+                                    <span className="badge bg-primary" style={{ fontSize: 10 }}>{plan.charge_percent}%</span>
+                                  </div>
+                                  
+                                  {/* EMI Amount */}
+                                  <div className="mb-1">
+                                    <small className="text-muted d-block" style={{ fontSize: 11 }}>Monthly EMI</small>
+                                    <span className="fw-semibold" style={{ fontSize: 16 }}>
+                                      ৳{emi ? emi.toLocaleString("en-BD", { maximumFractionDigits: 0 }) : "-"}
+                                    </span>
+                                  </div>
+                                  
+                                  {/* Total Cost */}
+                                  <div className="mt-auto">
+                                    <small className="text-muted d-block" style={{ fontSize: 11 }}>Total</small>
+                                    <span className="fw-medium" style={{ fontSize: 13 }}>
+                                      ৳{(emiPrice + effectiveCost).toLocaleString("en-BD", { maximumFractionDigits: 0 })}
+                                    </span>
+                                  </div>
+                                  
+                                  {/* Extra Cost (if any) */}
+                                  {effectiveCost > 0 && (
+                                    <div className="mt-1">
+                                      <small className="text-danger" style={{ fontSize: 10 }}>
+                                        +৳{effectiveCost.toLocaleString("en-BD", { maximumFractionDigits: 0 })} extra
+                                      </small>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
                             );
                           })}
-                        </tbody>
-                      </table>
-                    </div>
+                        </div>
+                      </div>
+                    ) : (
+                      /* Desktop Table View */
+                      <div>
+                        <div className="fw-semibold mb-3">Available EMI Plans:</div>
+                        <div className="table-responsive" style={{ 
+                          borderRadius: "8px",
+                          border: "1px solid #dee2e6",
+                          maxHeight: "300px",
+                          overflowY: "auto"
+                        }}>
+                          <table className="table table-hover align-middle mb-0">
+                            <thead style={{ 
+                              background: "#f8f9fa",
+                              position: "sticky",
+                              top: 0,
+                              zIndex: 5
+                            }}>
+                              <tr>
+                                <th className="px-3 py-2">Tenure</th>
+                                <th className="px-3 py-2">Charge</th>
+                                <th className="px-3 py-2">EMI (৳/mo)</th>
+                                <th className="px-3 py-2">Total Cost</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {selectedBank.plans.map(plan => {
+                                const { emi, effectiveCost } = calcEmi(plan, emiPrice);
+                                const isSelected = selectedPlan?.id === plan.id;
+                                
+                                return (
+                                  <tr 
+                                    key={plan.id} 
+                                    onClick={() => setSelectedPlan(plan)}
+                                    style={{ 
+                                      cursor: "pointer",
+                                      backgroundColor: isSelected ? "#fff3cd" : "transparent",
+                                      transition: "background-color 0.2s"
+                                    }}
+                                    className="emi-plan-row"
+                                  >
+                                    <td className="px-3 py-2 fw-medium">{plan.tenure_months} months</td>
+                                    <td className="px-3 py-2">{plan.charge_percent}%</td>
+                                    <td className="px-3 py-2 fw-semibold">
+                                      ৳{emi ? emi.toLocaleString("en-BD", { maximumFractionDigits: 0 }) : "-"}
+                                    </td>
+                                    <td className="px-3 py-2">
+                                      <span className="fw-semibold">
+                                        ৳{(emiPrice + effectiveCost).toLocaleString("en-BD", { maximumFractionDigits: 0 })}
+                                      </span>
+                                      {effectiveCost > 0 && (
+                                        <small className="text-success d-block">
+                                          +৳{effectiveCost.toLocaleString("en-BD", { maximumFractionDigits: 0 })} extra
+                                        </small>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Selected Plan Summary */}
+                    {selectedPlan && (
+                      <div className="mt-3">
+                        <div className="alert alert-success mb-0 py-2" style={{
+                          borderRadius: "8px",
+                          borderLeft: "4px solid #28a745",
+                          fontSize: window.innerWidth < 768 ? 13 : 14
+                        }}>
+                          <div className="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+                            <div>
+                              <span className="fw-bold">Selected: </span>
+                              <span className="badge bg-success text-white ms-1">
+                                {selectedPlan.tenure_months}m @ {selectedPlan.charge_percent}%
+                              </span>
+                            </div>
+                            <div className="text-success fw-bold">
+                              ৳{calcEmi(selectedPlan, emiPrice).emi.toLocaleString("en-BD", { maximumFractionDigits: 0 })}/mo
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="text-muted py-5 text-center">
+                    <i className="fas fa-university fs-1 mb-3 opacity-50"></i>
+                    <p style={{ fontSize: 14 }}>Select a bank to view EMI plans</p>
                   </div>
-                  {selectedPlan && (
-                    <div className="alert alert-info mt-4 mb-0">
-                      <div>
-                        <b>Selected Plan:</b> {selectedPlan.tenure_months} months, {selectedPlan.charge_percent}% charge
-                      </div>
-                      <div>
-                        <b>Monthly EMI:</b> ৳{calcEmi(selectedPlan, emiPrice).emi.toLocaleString("en-BD", { maximumFractionDigits: 2 })}
-                      </div>
-                      <div>
-                        <b>Total Cost:</b> ৳{(emiPrice + calcEmi(selectedPlan, emiPrice).effectiveCost).toLocaleString("en-BD", { maximumFractionDigits: 2 })}
-                        {" "}(<b>Effective Cost:</b> ৳{calcEmi(selectedPlan, emiPrice).effectiveCost.toLocaleString("en-BD", { maximumFractionDigits: 2 })})
-                      </div>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className="text-muted py-5 text-center">Select a bank to view EMI plans.</div>
-              )}
+                )}
+              </div>
             </div>
           </div>
-          <style>{`
+
+          <style jsx>{`
             .emi-modal-backdrop {
               position: fixed;
               top: 0; left: 0; right: 0; bottom: 0;
-              background: rgba(0,0,0,0.25);
+              background: rgba(0,0,0,0.5);
               z-index: 9998;
               display: flex;
               align-items: center;
               justify-content: center;
+              padding: 8px;
             }
+            
             .emi-modal {
-              animation: emiModalFadeIn .2s;
+              animation: emiModalFadeIn 0.2s;
             }
+            
             @keyframes emiModalFadeIn {
-              from { opacity: 0; transform: scale(0.98) translate(-50%, -48%);}
-              to { opacity: 1; transform: scale(1) translate(-50%, -50%);}
+              from { 
+                opacity: 0; 
+                transform: translate(-50%, -48%) scale(0.98);
+              }
+              to { 
+                opacity: 1; 
+                transform: translate(-50%, -50%) scale(1);
+              }
+            }
+
+            /* Row hover effect - Desktop only */
+            @media (min-width: 768px) {
+              .emi-plan-row:hover {
+                background-color: #f0f7ff !important;
+              }
+              
+              .emi-plan-row:active {
+                background-color: #e2e6ea !important;
+              }
+            }
+
+            /* Mobile Optimizations */
+            @media (max-width: 767px) {
+              .emi-modal {
+                width: 100% !important;
+                height: 100% !important;
+                max-height: 100vh !important;
+                border-radius: 0 !important;
+                top: 0 !important;
+                left: 0 !important;
+                transform: none !important;
+              }
+              
+              .emi-modal-backdrop {
+                padding: 0 !important;
+              }
+              
+              /* Enable smooth scrolling */
+              .emi-modal [style*="overflow-y"] {
+                -webkit-overflow-scrolling: touch;
+              }
+              
+              /* Better touch targets */
+              .emi-modal button,
+              .emi-modal [role="button"] {
+                min-height: 48px;
+              }
+              
+              /* Bank list specific styles */
+              .emi-modal [style*="overflow-y"]:first-of-type {
+                max-height: calc(35vh - 60px);
+              }
+              
+              /* Card styles */
+              .emi-plan-card {
+                -webkit-tap-highlight-color: transparent;
+              }
+              
+              /* Custom scrollbar for better visibility */
+              .emi-modal ::-webkit-scrollbar {
+                width: 4px;
+              }
+              
+              .emi-modal ::-webkit-scrollbar-track {
+                background: #f1f1f1;
+              }
+              
+              .emi-modal ::-webkit-scrollbar-thumb {
+                background: #c1c1c1;
+                border-radius: 4px;
+              }
+              
+              .emi-modal ::-webkit-scrollbar-thumb:hover {
+                background: #a8a8a8;
+              }
+            }
+
+            /* Custom scrollbar */
+            .emi-modal ::-webkit-scrollbar {
+              width: 6px;
+              height: 6px;
+            }
+            
+            .emi-modal ::-webkit-scrollbar-track {
+              background: #f1f1f1;
+              border-radius: 4px;
+            }
+            
+            .emi-modal ::-webkit-scrollbar-thumb {
+              background: #c1c1c1;
+              border-radius: 4px;
+            }
+            
+            .emi-modal ::-webkit-scrollbar-thumb:hover {
+              background: #a8a8a8;
+            }
+
+            /* Smooth transitions */
+            .emi-plan-row,
+            .emi-plan-card {
+              transition: all 0.2s ease;
+            }
+
+            /* Tablet and up */
+            @media (min-width: 768px) {
+              .emi-modal {
+                min-height: 500px;
+              }
             }
           `}</style>
         </div>
       )}
+
       <style>{`
         .spec-table-wrapper {
           border-radius: .75rem;
