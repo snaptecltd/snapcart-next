@@ -23,6 +23,7 @@ export const ENDPOINTS = {
   DYNAMIC_PAGE: `${PREFIX}/page`,
   CONTACT_US: `${PREFIX}/contact-us`,
   FAQ: `${PREFIX}/faq`,
+  BUSINESS_PAGES: `${PREFIX}/business-pages`,
   PRE_ORDER: `${PREFIX}/preorders/create`,
   TRENDING_SEARCHES: `${PREFIX}/products/most-searching`,
   LIGHT_SEARCHED_PRODUCTS: `${PREFIX}/products/light-search`,

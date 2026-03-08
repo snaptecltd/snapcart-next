@@ -111,6 +111,11 @@ export async function getFAQ() {
   return res.data;
 }
 
+export async function getBusinessPages() {
+  const res = await api.get(ENDPOINTS.BUSINESS_PAGES);
+  return res.data;
+}
+
 export async function submitPreOrder(data) {
   const res = await api.post(ENDPOINTS.PRE_ORDER, data, {
     headers: {
