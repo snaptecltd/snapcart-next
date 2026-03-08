@@ -1,11 +1,29 @@
 "use client";
 
+import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useGlobalConfig } from "@/context/GlobalConfigContext";
+import { getBusinessPages } from "@/lib/api/global.service";
+import { useEffect, useState, useRef } from "react";
 
 export default function Footer() {
   const { data: config } = useGlobalConfig();
+  const [businessPages, setBusinessPages] = useState([]);
+
+  useEffect(() => {
+    async function fetchBusinessPages() {
+      try {
+        const pages = await getBusinessPages();
+        setBusinessPages(pages);
+      } catch (error) {
+        console.error("Error fetching business pages:", error);
+      }
+    }
+
+    fetchBusinessPages();
+  }, []);
+
   const socialMedias = Array.isArray(config?.social_media)
     ? config.social_media.filter((s) => s.active_status === 1)
     : [];
@@ -72,12 +90,13 @@ export default function Footer() {
           <div className="col-6 col-md-6 col-lg-3">
             <h6 className="fw-semibold mb-3">OTHER</h6>
             <ul className="list-unstyled small">
-              <li><Link href="/page/about-us" className="text-secondary text-decoration-none">About Us</Link></li>
-              <li><Link href="/page/terms-and-conditions" className="text-secondary text-decoration-none">Terms & Conditions</Link></li>
-              <li><Link href="/page/privacy-policy" className="text-secondary text-decoration-none">Privacy Policy</Link></li>
-              <li><Link href="/page/refund-policy" className="text-secondary text-decoration-none">Refund Policy</Link></li>
-              <li><Link href="/page/return-policy" className="text-secondary text-decoration-none">Return Policy</Link></li>
-              <li><Link href="/page/cancellation-policy" className="text-secondary text-decoration-none">Cancellation Policy</Link></li>
+              {businessPages.map((page) => (
+                <li key={page.id}>
+                  <Link href={`/page/${page.slug}`} className="text-secondary text-decoration-none">
+                    {page.title}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
