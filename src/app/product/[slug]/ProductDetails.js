@@ -166,6 +166,47 @@ export default function ProductDetails() {
     return { color: defaultColor, options: defaultOptions };
   };
 
+  // Enhanced version that applies consistent border thickness to all elements
+  const normalizeTableHtml = (html) => {
+    if (!html) return html;
+    
+    let currentBorderWidth = 1; // Default
+    
+    // Process the HTML
+    return html.replace(/<table\s*([^>]*)>/gi, (match, attributes) => {
+      // Extract border attribute value
+      const borderMatch = attributes.match(/border=["']?(\d+)["']?/i);
+      currentBorderWidth = borderMatch ? parseInt(borderMatch[1]) : 1;
+      
+      // Build style string with dynamic border width
+      let styleStr = `style="border:${currentBorderWidth}px solid #dee2e6!important;border-collapse:collapse!important;width:100%!important;margin-bottom:1rem!important;"`;
+      
+      // Remove any existing style or border attributes
+      const cleanAttributes = attributes
+        .replace(/style=["'][^"']*["']/gi, '')
+        .replace(/border=["']?\d+["']?/gi, '')
+        .trim();
+      
+      return `<table ${cleanAttributes} ${styleStr} data-border-width="${currentBorderWidth}">`;
+    })
+    .replace(/<td\s*([^>]*)>/gi, (match, attributes) => {
+      // For cells, we need to know the current table's border width
+      // This is a simplified approach - you might need a more sophisticated parser for nested tables
+      const cleanAttributes = attributes.replace(/style=["'][^"']*["']/gi, '').trim();
+      
+      // Use CSS variable approach or inherit from parent
+      return `<td ${cleanAttributes} style="border:${currentBorderWidth}px solid #dee2e6!important;padding:0.75rem!important;vertical-align:top!important;">`;
+    })
+    .replace(/<th\s*([^>]*)>/gi, (match, attributes) => {
+      const cleanAttributes = attributes.replace(/style=["'][^"']*["']/gi, '').trim();
+      return `<th ${cleanAttributes} style="border:${currentBorderWidth}px solid #dee2e6!important;padding:0.75rem!important;vertical-align:top!important;">`;
+    })
+    .replace(/<tr\s*([^>]*)>/gi, (match, attributes) => {
+      const cleanAttributes = attributes.replace(/style=["'][^"']*["']/gi, '').trim();
+      return `<tr ${cleanAttributes} style="border:${currentBorderWidth}px solid #dee2e6!important;">`;
+    });
+  };
+
   // Main product fetch effect
   useEffect(() => {
     if (!slug || !mounted) return;
@@ -1090,7 +1131,7 @@ export default function ProductDetails() {
             {tab === "desc" && (
               <>
                 <h4 className="fw-bold mb-3">Description</h4>
-                <div dangerouslySetInnerHTML={{ __html: product.details || "<div class='text-muted'>No description found.</div>" }} />
+                <div dangerouslySetInnerHTML={{  __html: normalizeTableHtml(product.details) || "<div class='text-muted'>No description found.</div>" }} />
               </>
             )}
             {tab === "faq" && (
