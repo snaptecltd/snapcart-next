@@ -237,3 +237,29 @@ export async function generateCheckoutMetadata(options = {}) {
         ...options,
     });
 }
+
+/**
+ * Meta data generator for Login page
+ */
+export async function generateLoginMetadata(options = {}) {
+    const config = await getConfig();
+    const company = config?.company_name || "Snapcart";
+    return generateMetadata({
+        title: `Login`,
+        description: `Access your account and manage your orders at ${company}.`,
+        ...options,
+    });
+}
+
+/**
+ * meta data generator for Register page
+ */
+export async function generateRegisterMetadata(options = {}) {
+    const config = await getConfig();
+    const company = config?.company_name || "Snapcart";
+    return generateMetadata({
+        title: `Register`,
+        description: `Create an account to enjoy personalized shopping experience at ${company}.`,
+        ...options,
+    });
+}
