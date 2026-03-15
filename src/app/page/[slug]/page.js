@@ -1,10 +1,13 @@
 import PageContent from "../PageContent";
+import { generateDynamicPageMetadata } from "@/lib/utils/metadata";
 
-export const metadata = {
-  title: "Pages - Snapcart",
-  description:
-    "Welcome to Snapcart, your one-stop shop for all your needs.",
-};
+export async function generateMetadata({ params }) {
+  const { slug } = await params;
+  return generateDynamicPageMetadata(slug, {
+    title: `${slug.replace(/-/g, ' ')}`,
+    description: `Learn more about ${slug.replace(/-/g, ' ')} at Snapcart. Discover our products, services, and company information.`,
+  });
+}
 
 export default function StoreLocationPage() {
   return (
