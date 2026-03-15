@@ -367,11 +367,11 @@ export default function Cart() {
                       onClick={() => handleUpdateQty(item, item.quantity + 1)}
                       disabled={
                         updating[item.id] ||
-                        (typeof item.product?.current_stock === "number" && item.quantity >= item.product.current_stock) ||
+                        (typeof item?.max_quantity === "number" && item.quantity >= item.max_quantity) ||
                         item.addons_parent != 0
                       }
                     >
-                      {typeof item.product?.current_stock === "number" && item.quantity >= item.product.current_stock ? "Max" : <i className="fas fa-plus"></i>}
+                      {typeof item?.max_quantity === "number" && item.quantity >= item.max_quantity ? "Max" : <i className="fas fa-plus"></i>}
                     </button>
                   </div>
                 </td>
@@ -460,7 +460,7 @@ export default function Cart() {
                     className="btn btn-outline-secondary"
                     type="button"
                     onClick={() => handleUpdateQty(item, item.quantity - 1)}
-                    disabled={item.quantity <= 1 || updating[item.id] || item.addons_parent != null}
+                    disabled={item.quantity <= 1 || updating[item.id] || item.addons_parent != 0}
                   >
                     <i className="fas fa-minus"></i>
                   </button>
@@ -471,17 +471,18 @@ export default function Cart() {
                     style={{ maxWidth: 40 }}
                     readOnly
                   />
+
                   <button
                     className="btn btn-outline-secondary"
                     type="button"
                     onClick={() => handleUpdateQty(item, item.quantity + 1)}
                     disabled={
                       updating[item.id] ||
-                      (typeof item.product?.current_stock === "number" && item.quantity >= item.product.current_stock) ||
-                      item.addons_parent != null
+                      (typeof item?.max_quantity === "number" && item.quantity >= item.max_quantity) ||
+                      item.addons_parent != 0
                     }
                   >
-                    {typeof item.product?.current_stock === "number" && item.quantity >= item.product.current_stock ? "Max" : <i className="fas fa-plus"></i>}
+                    {typeof item?.max_quantity === "number" && item.quantity >= item.max_quantity ? "Max" : <i className="fas fa-plus"></i>}
                   </button>
                   <button
                     className="btn btn-link text-danger p-0 ms-2"
