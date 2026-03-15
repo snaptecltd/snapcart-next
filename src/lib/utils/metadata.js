@@ -211,3 +211,29 @@ export async function generateFAQMetadata(options = {}) {
         ...options,
     });
 }
+
+/**
+ * Meta data generator for Cart page
+ */
+export async function generateCartMetadata(options = {}) {
+    const config = await getConfig();
+    const company = config?.company_name || "Snapcart";
+    return generateMetadata({
+        title: `Your Cart`,
+        description: `Review the items in your cart and proceed to checkout at ${company}.`,
+        ...options,
+    });
+}
+
+/**
+ * Meta data generator for Checkout page
+ */
+export async function generateCheckoutMetadata(options = {}) {
+    const config = await getConfig();
+    const company = config?.company_name || "Snapcart";
+    return generateMetadata({
+        title: `Checkout`,
+        description: `Complete your purchase and checkout securely at ${company}.`,
+        ...options,
+    });
+}
