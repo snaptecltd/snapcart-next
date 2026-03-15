@@ -1,10 +1,12 @@
 import Preorder from "./Preorder";
+import { generatePreOrderMetaData } from "@/lib/utils/metadata";
 
-export const metadata = {
-  title: "Preorder - Snapcart",
-  description:
-    "Preorder your favorite products on Snapcart and be the first to receive them when they launch. Enjoy exclusive access and special offers by preordering today.",
-};
+export async function generateMetadata() {
+  return generatePreOrderMetaData({
+    title: "Preorder",
+    description: "Preorder the latest products before they hit the shelves. Be the first to get your hands on our exclusive pre-order items and enjoy special discounts.",
+  });
+}
 
 export default function StoreLocationPage() {
   return (

@@ -1,10 +1,13 @@
 import Faq from "./Faq";
 
-export const metadata = {
-  title: "FAQ - Snapcart",
-  description:
-    "Find answers to frequently asked questions about Snapcart, our services, and how we can assist you in your shopping experience.",
-};
+import { generateFAQMetadata } from "@/lib/utils/metadata";
+
+export async function generateMetadata() {
+  return generateFAQMetadata({
+    title: "Frequently Asked Questions (FAQ)",
+    description: "Find answers to common questions about Snapcart. Learn about our products, services, shipping, returns, and more.",
+  });
+}
 
 export default function StoreLocationPage() {
   return (

@@ -1,11 +1,15 @@
 import SectionTitle from "@/components/html/SectionTitle";
 import StoreLists from "./partials/StoreLists";
 
-export const metadata = {
-  title: "Store Locations - Snapcart",
-  description:
-    "Welcome to Snapcart, your one-stop shop for all your needs.",
-};
+import { generateStoreMetadata } from "@/lib/utils/metadata";
+
+export async function generateMetadata() {
+  // return generateStoreMetadata();
+  return generateStoreMetadata({ 
+    title: "Our Store Locations",
+    description: "Visit our physical stores" 
+  });
+}
 
 export default function StoreLocationPage() {
   return (
