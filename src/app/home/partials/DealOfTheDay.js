@@ -39,8 +39,8 @@ export default function DealOfTheDay() {
         {/* Deal of the Day Section */}
         <div className="row align-items-start">
           {/* Deal Banner - Left Side */}
-          {banner && banner.photo && (
-            <div className="col-12 col-md-6 mb-4">
+          <div className="col-12 col-md-6 mb-4">
+            {banner && banner.photo ? (
               <div
                 className="position-relative overflow-hidden rounded-3 shadow-sm"
                 style={{ height: "100%" }}
@@ -52,8 +52,22 @@ export default function DealOfTheDay() {
                   style={{ objectFit: "cover", height: "100%" }}
                 />
               </div>
-            </div>
-          )}
+            ) : (
+              <div
+                className="position-relative overflow-hidden rounded-3 shadow-sm bg-light"
+                style={{ height: "355px", animation: "pulse 2s infinite" }}
+              >
+                <div
+                  className="w-100 h-100"
+                  style={{
+                    background: "linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%)",
+                    backgroundSize: "200% 100%",
+                    animation: "shimmer 2s infinite",
+                  }}
+                />
+              </div>
+            )}
+          </div>
 
           {/* Product Cards - Right Side */}
           <div className="col-12 col-md-6 mb-4" style={{ maxHeight: 400, overflowY: "auto" }}>
@@ -74,18 +88,6 @@ export default function DealOfTheDay() {
             </div>
           </div>
         </div>
-
-        {/* Fallback - if no banner, show product cards */}
-        {!banner && (
-          <div className="d-flex gap-3">
-            <SectionTitle first="Featured" highlight="Products" />
-            <div className="d-flex flex-column gap-3">
-              {products.map((product) => (
-                <ProductCardType2 key={product.product.id} product={product.product} />
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </section>
   );
