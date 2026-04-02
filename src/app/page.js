@@ -1,6 +1,6 @@
 import Slider from './home/partials/HomeSliderWrapper';
 import CompanyLiability from "@/app/home/partials/CompanyLiabilityWrapper";
-import HomeCategories from "@/app/home/partials/HomeCategories";
+import HomeCategories from "@/app/home/partials/HomeCategoriesWrapper";
 import FeaturedProducts from "@/app/home/partials/FeaturedProducts";
 import DealOfTheDay from './home/partials/DealOfTheDay';
 import NewArrivalProducts from './home/partials/NewArrivalProducts';
