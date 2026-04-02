@@ -1,4 +1,4 @@
-import Slider from './home/partials/HomeSlider';
+import Slider from './home/partials/HomeSliderWrapper';
 import CompanyLiability from "@/app/home/partials/CompanyLiability";
 import HomeCategories from "@/app/home/partials/HomeCategories";
 import FeaturedProducts from "@/app/home/partials/FeaturedProducts";

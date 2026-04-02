@@ -1,0 +1,45 @@
+/* src/app/home/partials/HomeSlider.module.css */
+
+.customCarouselControl {
+  width: 2rem;
+  height: 2rem;
+  background: rgb(255 255 255);
+  border-radius: 50%;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 1 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e0e0e0;
+  transition: background 0.2s;
+}
+
+.customCarouselControl:hover {
+  background: #f3f3f3;
+}
+
+:global(.carousel-control-prev) {
+  left: 16px;
+}
+
+:global(.carousel-control-next) {
+  right: 16px;
+}
+
+/* Mobile styles (up to 991px) */
+@media (max-width: 991px) {
+  .customCarouselControl {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+  
+  :global(.carousel-control-prev) {
+    left: 8px;
+  }
+  
+  :global(.carousel-control-next) {
+    right: 8px;
+  }
+}

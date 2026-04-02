@@ -104,9 +104,19 @@ export async function getGlobalConfig() {
   );
 }
 
-export async function getMainBanners() {
-  const res = await api.get(ENDPOINTS.GET_MAIN_BANNERS);
-  return res.data;
+export async function getMainBanners(forceRefresh = false) {
+  if (forceRefresh) {
+    revalidateCustomTag('main-banners');
+  }
+  
+  return withCache(
+    'main-banners',
+    async () => {
+      const res = await api.get(ENDPOINTS.GET_MAIN_BANNERS);
+      return res.data;
+    },
+    ['main-banners']
+  );
 }
 
 /* =========================
