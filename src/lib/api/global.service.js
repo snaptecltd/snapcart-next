@@ -120,13 +120,22 @@ export async function getMainBanners(forceRefresh = false) {
 }
 
 /* =========================
-   COMPANY LIABILITES
+   ISR enabled function for COMPANY LIABILITES
 ========================= */
-export async function getCompanyLiabilities() {
-  const res = await api.get(ENDPOINTS.COMPANY_LIABILITIES);
-  return res.data;
+export async function getCompanyLiabilities(forceRefresh = false) {
+  if (forceRefresh) {
+    revalidateCustomTag('company-liabilities');
+  }
+  
+  return withCache(
+    'company-liabilities',
+    async () => {
+      const res = await api.get(ENDPOINTS.COMPANY_LIABILITIES);
+      return res.data;
+    },
+    ['company-liabilities']
+  );
 }
-
 
 export async function getFeaturedProducts() {
   const res = await api.get(ENDPOINTS.PRODUCTS_FEATURED);
