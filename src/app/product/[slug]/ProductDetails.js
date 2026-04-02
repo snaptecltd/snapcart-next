@@ -8,7 +8,8 @@ import { toast } from "react-toastify";
 import Breadcrumb from "@/components/html/Breadcrumb";
 import ProductCardType2 from "@/components/product/ProductCardType2";
 import ProductCard from "@/components/product/ProductCard";
-import { useGlobalConfig } from "@/context/GlobalConfigContext";
+import { getGlobalConfig } from "@/lib/api/global.service";
+
 
 function moneyBDT(value) {
   const n = Number(value || 0);
@@ -57,7 +58,7 @@ export default function ProductDetails() {
   const [restockLoading, setRestockLoading] = useState(false);
   const [isAuth, setIsAuth] = useState(false);
   const carouselRef = useRef(null);
-  const { data: config } = useGlobalConfig();
+  const { data: config } = getGlobalConfig();
   const companyWhatsapp = config?.company_whatsapp;
   const is_emi_enabled = config?.is_emi_enabled;
   const whatsappActive = companyWhatsapp?.status === "1";

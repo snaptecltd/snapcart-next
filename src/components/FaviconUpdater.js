@@ -2,10 +2,10 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { useGlobalConfig } from "@/context/GlobalConfigContext";
+import { getGlobalConfig } from "@/lib/api/global.service";
 
 export default function FaviconUpdater() {
-  const { data: config } = useGlobalConfig();
+  const { data: config } = getGlobalConfig();
   const pathname = usePathname();
 
   useEffect(() => {

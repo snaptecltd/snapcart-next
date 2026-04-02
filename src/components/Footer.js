@@ -3,12 +3,12 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useGlobalConfig } from "@/context/GlobalConfigContext";
+import { getGlobalConfig } from "@/lib/api/global.service";
 import { getBusinessPages } from "@/lib/api/global.service";
 import { useEffect, useState, useRef } from "react";
 
 export default function Footer() {
-  const { data: config } = useGlobalConfig();
+  const { data: config } = getGlobalConfig();
   const [businessPages, setBusinessPages] = useState([]);
 
   useEffect(() => {

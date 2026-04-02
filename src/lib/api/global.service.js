@@ -1,29 +1,111 @@
 import { api } from "./client";
 import { ENDPOINTS } from "./endpoints";
 
+// Global cache storage (using globalThis for persistence across requests)
+if (!globalThis.__customCache) {
+  globalThis.__customCache = new Map();
+}
+if (!globalThis.__tagToKeys) {
+  globalThis.__tagToKeys = new Map();
+}
+
+const cache = globalThis.__customCache;
+const tagToKeys = globalThis.__tagToKeys;
+const CACHE_DURATION = 3600 * 1000; // 1 hour
+
+async function withCache(key, fetchFn, tags = []) {
+  const now = Date.now();
+  const cached = cache.get(key);
+  
+  // Return cached data if valid
+  if (cached && (now - cached.timestamp) < CACHE_DURATION) {
+    console.log(`[Cache HIT] ${key}`);
+    return cached.data;
+  }
+  
+  // Fetch fresh data
+  console.log(`[Cache MISS] ${key}`);
+  const data = await fetchFn();
+  
+  // Store in cache
+  cache.set(key, {
+    data,
+    timestamp: now,
+    tags,
+  });
+  
+  // Track this cache key under tags
+  for (const tag of tags) {
+    if (!tagToKeys.has(tag)) {
+      tagToKeys.set(tag, new Set());
+    }
+    tagToKeys.get(tag).add(key);
+  }
+  
+  return data;
+}
+
+// Export revalidation function
+export function revalidateCustomTag(tag) {
+  const keys = tagToKeys.get(tag);
+  let clearedCount = 0;
+  
+  if (keys) {
+    console.log(`[Clearing cache] Found ${keys.size} entries for tag: ${tag}`);
+    for (const key of keys) {
+      cache.delete(key);
+      console.log(`  Deleted: ${key}`);
+      clearedCount++;
+    }
+    tagToKeys.delete(tag);
+  } else {
+    console.log(`[Clearing cache] No entries found for tag: ${tag}`);
+  }
+  
+  return { success: true, cleared: clearedCount };
+}
+
+// Export cache stats
+export function getCustomCacheStats() {
+  return {
+    totalEntries: cache.size,
+    tags: Array.from(tagToKeys.keys()).map(tag => ({
+      tag,
+      count: tagToKeys.get(tag).size
+    }))
+  };
+}
+
 export async function getGuestId() {
   const res = await api.get(ENDPOINTS.GET_GUEST_ID);
   return res.data;
 }
 
-/* =========================
-   NAV
-========================= */
+// ISR enabled functions
 export async function getNavCategories() {
-  const res = await api.get(ENDPOINTS.NAV_CATEGORIES);
-  return res.data;
+  return withCache(
+    'nav-categories',
+    async () => {
+      const res = await api.get(ENDPOINTS.NAV_CATEGORIES);
+      return res.data;
+    },
+    ['nav-categories']
+  );
+}
+
+export async function getGlobalConfig() {
+  return withCache(
+    'global-config',
+    async () => {
+      const res = await api.get(ENDPOINTS.CONFIG);
+      return res.data;
+    },
+    ['global-config']
+  );
 }
 
 export async function getMainBanners() {
   const res = await api.get(ENDPOINTS.GET_MAIN_BANNERS);
-  return res.data;
-}
-
-/* =========================
-   GLOBAL CONFIG
-========================= */
-export async function getGlobalConfig() {
-  const res = await api.get(ENDPOINTS.CONFIG);
   return res.data;
 }
 

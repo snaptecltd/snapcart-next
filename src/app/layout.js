@@ -1,3 +1,4 @@
+import { Inter } from 'next/font/google';
 import "bootstrap/dist/css/bootstrap.min.css";
 import BootstrapClient from "@/components/BootstrapClient";
 import "@fortawesome/fontawesome-free/css/all.min.css";
@@ -5,37 +6,49 @@ import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import "./globals.css";
 import FloatingWhatsapp from "@/components/common/FloatingWhatsapp";
+import RevalidationTrigger from "@/components/RevalidationTrigger";
 
-import Header from "../components/Header";
+import HeaderWrapper from "@/components/HeaderWrapper"; // Import the wrapper
 import Footer from "../components/Footer";
 import Script from "next/script";
 import { GlobalConfigProvider } from "@/context/GlobalConfigContext";
 import FaviconUpdater from "../components/FaviconUpdater";
 import GuestInit from "./GuestInit";
 
+// ✅ Next.js optimized font loading
+const inter = Inter({
+  subsets: ['latin'],
+  display: 'swap', // 'swap' means fallback font first, then swap
+  variable: '--font-inter',
+  preload: true,
+  fallback: ['system-ui', 'Arial', 'sans-serif'],
+});
+
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" className={inter.variable}>
       <head>
         {/* Load Bootstrap CSS in head */}
         <link 
+          rel="preload" 
+          as="style" 
           href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" 
-          rel="stylesheet" 
           integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" 
           crossOrigin="anonymous"
         />
       </head>
-      <body>
+      <body  className={inter.className}>
         <BootstrapClient />
-        <GlobalConfigProvider>
+        {/* <GlobalConfigProvider> */}
           <FaviconUpdater />
-          <Header />
+          <HeaderWrapper />
+          <RevalidationTrigger /> {/* trigger cache revalidation */}
           <GuestInit />
           {children}
           <ToastContainer position="top-right" autoClose={3000} />
           <Footer />
           <FloatingWhatsapp />
-        </GlobalConfigProvider>
+        {/* </GlobalConfigProvider> */}
         {/* Load Bootstrap JS bundle */}
         <script 
           src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" 
