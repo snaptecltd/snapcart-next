@@ -3,15 +3,50 @@ import { revalidateTag } from 'next/cache';
 import { NextResponse } from 'next/server';
 import { revalidateCustomTag, getCustomCacheStats } from '@/lib/api/global.service';
 
+// Helper function to create CORS headers
+const corsHeaders = {
+  'Access-Control-Allow-Origin': 'http://localhost', // Your Laravel domain
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Credentials': 'true',
+};
+
+// Handle OPTIONS request for CORS preflight
+export async function OPTIONS() {
+  return new NextResponse(null, {
+    status: 204,
+    headers: corsHeaders,
+  });
+}
+
 export async function POST(request) {
   try {
     const { searchParams } = new URL(request.url);
     let tag = searchParams.get('tag');
+
+    // ✅ ADD THIS BLOCK HERE
+    if (!tag) {
+      const contentType = request.headers.get('content-type') || '';
+
+      if (contentType.includes('application/json')) {
+        const body = await request.json().catch(() => ({}));
+        tag = body?.tag;
+      } else if (contentType.includes('application/x-www-form-urlencoded')) {
+        const formData = await request.formData();
+        tag = formData.get('tag');
+      }
+    }
+
+    // Also check body for tag parameter
+    if (!tag) {
+      const body = await request.json().catch(() => ({}));
+      tag = body.tag;
+    }
     
     if (!tag) {
       return NextResponse.json(
         { error: 'Tag parameter is required' },
-        { status: 400 }
+        { status: 400, headers: corsHeaders }
       );
     }
     
@@ -36,7 +71,7 @@ export async function POST(request) {
     }
     
     const stats = getCustomCacheStats();
-    
+
     return NextResponse.json({
       success: true,
       message: `Cache cleared for tag: ${tag}`,
@@ -45,12 +80,13 @@ export async function POST(request) {
       tag: tag,
       customCacheStats: stats,
       clearedEntries: customResult.cleared
-    });
+    }, { headers: corsHeaders });
+    
   } catch (error) {
     console.error('Revalidation error:', error);
     return NextResponse.json(
       { error: 'Failed to revalidate', details: error.message },
-      { status: 500 }
+      { status: 500, headers: corsHeaders }
     );
   }
 }
@@ -103,6 +139,7 @@ export async function GET(request) {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache',
         'Connection': 'keep-alive',
+        'Access-Control-Allow-Origin': 'http://localhost',
       },
     });
   }
@@ -110,11 +147,11 @@ export async function GET(request) {
   const tag = searchParams.get('tag');
   if (action === 'stats') {
     const stats = getCustomCacheStats();
-    return NextResponse.json(stats);
+    return NextResponse.json(stats, { headers: corsHeaders });
   }
   
   if (!tag) {
-    return NextResponse.json({ error: 'Tag parameter required' }, { status: 400 });
+    return NextResponse.json({ error: 'Tag parameter required' }, { status: 400, headers: corsHeaders });
   }
   
   const result = revalidateCustomTag(tag);
@@ -124,5 +161,5 @@ export async function GET(request) {
     message: `Revalidated ${tag}`,
     revalidated: true,
     clearedEntries: result.cleared
-  });
+  }, { headers: corsHeaders });
 }
