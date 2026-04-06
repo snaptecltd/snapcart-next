@@ -3,7 +3,7 @@ import CompanyLiability from "@/app/home/partials/CompanyLiabilityWrapper";
 import HomeCategories from "@/app/home/partials/HomeCategoriesWrapper";
 import FeaturedProducts from "@/app/home/partials/FeaturedProductsWrapper";
 import DealOfTheDay from './home/partials/DealOfTheDayWrapper';
-import NewArrivalProducts from './home/partials/NewArrivalProducts';
+import NewArrivalProducts from './home/partials/NewArrivalProductsWrapper';
 import HomeBlockBanner from './home/partials/HomeBlockBanner';
 import Brands from './home/partials/Brands';
 import BottomTextCard from './home/partials/BottomTextCard';

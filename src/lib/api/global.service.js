@@ -180,9 +180,20 @@ export async function getDealOfTheDay(forceRefresh = false) {
   );
 }
 
-export async function getNewArrivalProducts() {
-  const res = await api.get(ENDPOINTS.PRODUCTS_NEW_ARRIVALS);
-  return res.data;
+// ISR enabled function for New Arrival Products
+export async function getNewArrivalProducts(forceRefresh = false) {
+  if (forceRefresh) {
+    revalidateCustomTag('new-arrival-products');
+  }
+  
+  return withCache(
+    'new-arrival-products',
+    async () => {
+      const res = await api.get(ENDPOINTS.PRODUCTS_NEW_ARRIVALS);
+      return res.data;
+    },
+    ['new-arrival-products']
+  );
 }
 
 export async function getTelephoneCountryCodes() {
