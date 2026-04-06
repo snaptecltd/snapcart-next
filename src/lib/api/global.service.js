@@ -137,11 +137,23 @@ export async function getCompanyLiabilities(forceRefresh = false) {
   );
 }
 
-export async function getFeaturedProducts() {
-  const res = await api.get(ENDPOINTS.PRODUCTS_FEATURED);
-  return res.data;
+// Keep only ISR for featured products
+export async function getFeaturedProducts(forceRefresh = false) {
+  if (forceRefresh) {
+    revalidateCustomTag('featured-products');
+  }
+  
+  return withCache(
+    'featured-products',
+    async () => {
+      const res = await api.get(ENDPOINTS.PRODUCTS_FEATURED);
+      return res.data;
+    },
+    ['featured-products']
+  );
 }
 
+// Regular functions for other products (no cache)
 export async function getBestSellingProducts() {
   const res = await api.get(ENDPOINTS.PRODUCTS_BEST_SELLINGS);
   return res.data;
