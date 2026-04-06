@@ -164,9 +164,20 @@ export async function getTopRatedProducts() {
   return res.data;
 }
 
-export async function getDealOfTheDay() {
-  const res = await api.get(ENDPOINTS.DEAL_OF_THE_DAY);
-  return res.data;
+// ISR enabled function for Deal of the Day
+export async function getDealOfTheDay(forceRefresh = false) {
+  if (forceRefresh) {
+    revalidateCustomTag('deal-of-the-day');
+  }
+  
+  return withCache(
+    'deal-of-the-day',
+    async () => {
+      const res = await api.get(ENDPOINTS.DEAL_OF_THE_DAY);
+      return res.data;
+    },
+    ['deal-of-the-day']
+  );
 }
 
 export async function getNewArrivalProducts() {

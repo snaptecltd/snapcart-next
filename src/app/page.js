@@ -2,7 +2,7 @@ import Slider from './home/partials/HomeSliderWrapper';
 import CompanyLiability from "@/app/home/partials/CompanyLiabilityWrapper";
 import HomeCategories from "@/app/home/partials/HomeCategoriesWrapper";
 import FeaturedProducts from "@/app/home/partials/FeaturedProductsWrapper";
-import DealOfTheDay from './home/partials/DealOfTheDay';
+import DealOfTheDay from './home/partials/DealOfTheDayWrapper';
 import NewArrivalProducts from './home/partials/NewArrivalProducts';
 import HomeBlockBanner from './home/partials/HomeBlockBanner';
 import Brands from './home/partials/Brands';
