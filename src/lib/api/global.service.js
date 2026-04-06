@@ -211,9 +211,20 @@ export async function getHomeBlockBanner() {
   return res.data;
 }
 
-export async function getBrands() {
-  const res = await api.get(ENDPOINTS.BRANDS);
-  return res.data;
+// ISR enabled function for Brands
+export async function getBrands(forceRefresh = false) {
+  if (forceRefresh) {
+    revalidateCustomTag('brands');
+  }
+  
+  return withCache(
+    'brands',
+    async () => {
+      const res = await api.get(ENDPOINTS.BRANDS);
+      return res.data;
+    },
+    ['brands']
+  );
 }
 
 export async function getBottomTextCards() {

@@ -5,7 +5,7 @@ import FeaturedProducts from "@/app/home/partials/FeaturedProductsWrapper";
 import DealOfTheDay from './home/partials/DealOfTheDayWrapper';
 import NewArrivalProducts from './home/partials/NewArrivalProductsWrapper';
 import HomeBlockBanner from './home/partials/HomeBlockBanner';
-import Brands from './home/partials/Brands';
+import Brands from './home/partials/BrandsWrapper';
 import BottomTextCard from './home/partials/BottomTextCard';
 import FeaturedDeals from './home/partials/FeaturedDeals';
 
