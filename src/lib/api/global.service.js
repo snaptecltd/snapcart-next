@@ -227,9 +227,20 @@ export async function getBrands(forceRefresh = false) {
   );
 }
 
-export async function getBottomTextCards() {
-  const res = await api.get(ENDPOINTS.BOTTOM_TEXT_CARDS);
-  return res.data;
+// ISR enabled function for Bottom Text Cards
+export async function getBottomTextCards(forceRefresh = false) {
+  if (forceRefresh) {
+    revalidateCustomTag('bottom-text-cards');
+  }
+  
+  return withCache(
+    'bottom-text-cards',
+    async () => {
+      const res = await api.get(ENDPOINTS.BOTTOM_TEXT_CARDS);
+      return res.data;
+    },
+    ['bottom-text-cards']
+  );
 }
 
 export async function getStoreLocations() {
