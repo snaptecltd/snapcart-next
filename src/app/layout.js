@@ -29,13 +29,13 @@ export default function RootLayout({ children }) {
     <html lang="en" className={inter.variable}>
       <head>
         {/* Load Bootstrap CSS in head */}
-        <link 
+        {/* <link 
           rel="preload" 
           as="style" 
           href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" 
           integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" 
           crossOrigin="anonymous"
-        />
+        /> */}
       </head>
       <body  className={inter.className}>
         <BootstrapClient />
