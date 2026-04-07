@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, Suspense } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import FilterSidebar from "@/components/shop/filters/FilterSidebar";
 import ProductGrid from "@/components/shop/products/ProductGrid";
@@ -46,7 +46,7 @@ function attrsToQuery(attrsObj) {
   return parts.join(";");
 }
 
-export default function ListingPage() {
+function ListingPageContent() {
   const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -395,5 +395,19 @@ export default function ListingPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ListingPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="container py-5 text-center">
+          <div className="spinner-border text-primary" />
+        </div>
+      }
+    >
+      <ListingPageContent />
+    </Suspense>
   );
 }
