@@ -12,8 +12,15 @@ import FeaturedDeals from './home/partials/FeaturedDeals';
 import { getGlobalConfig } from '@/lib/api/global.service';
 
 export async function generateMetadata() {
-  const config = await getGlobalConfig();
-  const company = config?.company_name || 'Snapcart';
+  let company = 'Snapcart';
+
+  try {
+    const config = await getGlobalConfig();
+    company = config?.company_name || 'Snapcart';
+  } catch (error) {
+    console.error('Failed to fetch global config for metadata:', error);
+    // Continue with default company name
+  }
 
   return {
     title: `Home - ${company}`,
