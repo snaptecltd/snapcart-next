@@ -1,17 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { useGlobalConfig } from "@/context/GlobalConfigContext";
+import { getGlobalConfig } from "@/lib/api/global.service";
 
 export default function FloatingWhatsapp() {
   const [showGreeting, setShowGreeting] = useState(true);
-  const { data: config } = useGlobalConfig() || {};
+  const { data: config } = getGlobalConfig() || {};
   const companyWhatsapp = config?.company_whatsapp;
   const whatsappActive = companyWhatsapp?.status === "1";
   // Remove + from phone if present
   const whatsappNumber = (companyWhatsapp?.phone || "").replace(/^\+/, "");
   const message = encodeURIComponent("Hello! I need assistance regarding a product.");
-console.log("WhatsApp Config:", { config, whatsappNumber });
   if (!whatsappActive || !whatsappNumber) return null;
 
   return (
