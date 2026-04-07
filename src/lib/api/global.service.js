@@ -19,12 +19,11 @@ async function withCache(key, fetchFn, tags = []) {
   
   // Return cached data if valid
   if (cached && (now - cached.timestamp) < CACHE_DURATION) {
-    console.log(`[Cache HIT] ${key}`);
     return cached.data;
   }
   
   // Fetch fresh data
-  console.log(`[Cache MISS] ${key}`);
+  // console.log(`[Cache MISS] ${key}`);
   const data = await fetchFn();
   
   // Store in cache
