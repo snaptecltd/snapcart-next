@@ -5,7 +5,7 @@ import { revalidateCustomTag, getCustomCacheStats } from '@/lib/api/global.servi
 
 // Helper function to create CORS headers
 const corsHeaders = {
-  'Access-Control-Allow-Origin': 'http://localhost', // Your Laravel domain
+  'Access-Control-Allow-Origin': 'https://admin.snapkart.com.bd', // Your Laravel domain
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
   'Access-Control-Allow-Credentials': 'true',
@@ -139,7 +139,7 @@ export async function GET(request) {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache',
         'Connection': 'keep-alive',
-        'Access-Control-Allow-Origin': 'http://localhost',
+        'Access-Control-Allow-Origin': 'https://admin.snapkart.com.bd',
       },
     });
   }
