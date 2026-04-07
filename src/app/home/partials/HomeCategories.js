@@ -1,9 +1,8 @@
+// src/app/home/partials/HomeCategories.js
 "use client";
 
 import { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
-import { getNavCategories } from "@/lib/api/global.service";
-import { useAutoCacheUpdate } from "@/hooks/useAutoCacheUpdate";
 import SectionTitle from "@/components/html/SectionTitle";
 
 // Skeleton component for loading state
@@ -38,7 +37,7 @@ function Skeleton() {
 }
 
 export default function HomeCategories({ initialData }) {
-  const [featured, setFeatured] = useState(initialData?.featured || []);
+  const [featured] = useState(initialData?.featured || []);
   const [showAllMobile, setShowAllMobile] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
 
@@ -50,132 +49,103 @@ export default function HomeCategories({ initialData }) {
     return () => window.removeEventListener("resize", check);
   }, []);
 
-  // Auto-update for home categories
-  const { isUpdating } = useAutoCacheUpdate(
-    'nav-categories',
-    async (forceRefresh) => {
-      const data = await getNavCategories(forceRefresh);
-      const list = Array.isArray(data) ? data : data?.data ?? [];
-      const newFeatured = list
-        .filter((c) => Number(c.home_status) === 1)
-        .sort((a, b) => (a.priority ?? 999) - (b.priority ?? 999));
-      setFeatured(newFeatured);
-      return newFeatured;
-    },
-    {
-      debounceMs: 100,
-      enablePolling: true,
-      pollInterval: 30000,
-      showToast: false
-    }
-  );
-
-  // Reset showAllMobile when featured data changes
+  // Reset showAllMobile when featured data changes (on initial load)
   useEffect(() => {
     setShowAllMobile(false);
   }, [featured]);
 
-  // Show skeleton only if no data and not updating
-  const hasNoData = featured.length === 0;
-  
-  if (hasNoData && !isUpdating) {
+  // Show skeleton only if no data
+  if (featured.length === 0) {
     return <Skeleton />;
   }
-  
-  if (!featured.length) return null;
 
   const MOBILE_LIMIT = 6;
   const shouldLimit = isMobile && !showAllMobile && featured.length > MOBILE_LIMIT;
   const visibleItems = shouldLimit ? featured.slice(0, MOBILE_LIMIT) : featured;
 
   return (
-    <>
-      {/* Updating indicator */}
-      {isUpdating && (
-        <div className="position-fixed top-0 end-0 m-3 z-3" style={{ zIndex: 9999 }}>
-          <div className="bg-primary text-white rounded-pill px-3 py-1 small shadow">
-            <i className="fas fa-sync-alt fa-spin me-1"></i>
-            Updating Categories...
-          </div>
-        </div>
-      )}
-      
-      <section className="py-3">
-        <div className="container">
-          <SectionTitle first="Featured" highlight="Categories" />
+    <section className="py-3">
+      <div className="container">
+        <SectionTitle first="Featured" highlight="Categories" />
 
-          {/* Grid */}
-          <div className="row g-4 g-md-5 row-cols-3 row-cols-sm-4 row-cols-md-6 row-cols-lg-8">
-            {visibleItems.map((cat) => {
-              const icon = cat?.icon_full_url?.path;
-              const href = `/${cat.slug}`;
+        {/* Grid */}
+        <div className="row g-4 g-md-5 row-cols-3 row-cols-sm-4 row-cols-md-6 row-cols-lg-8">
+          {visibleItems.map((cat) => {
+            const icon = cat?.icon_full_url?.path;
+            const href = `/${cat.slug}`;
 
-              return (
-                <div key={cat.id} className="col">
-                  <Link
-                    href={href}
-                    className="text-decoration-none d-flex flex-column align-items-center text-center"
+            return (
+              <div key={cat.id} className="col">
+                <Link
+                  href={href}
+                  className="text-decoration-none d-flex flex-column align-items-center text-center"
+                >
+                  <div
+                    className="d-flex align-items-center justify-content-center"
+                    style={{ width: 56, height: 56 }}
                   >
-                    <div
-                      className="d-flex align-items-center justify-content-center"
-                      style={{ width: 56, height: 56 }}
-                    >
-                      {icon ? (
-                        <img
-                          src={icon}
-                          alt={cat.name}
-                          width="44"
-                          height="44"
-                          style={{ objectFit: "contain" }}
-                          loading="lazy"
-                          onError={(e) => {
-                            e.target.style.display = 'none';
-                            e.target.nextSibling?.style.setProperty('display', 'flex');
-                          }}
-                        />
-                      ) : (
-                        <div 
-                          className="border rounded-3 d-flex align-items-center justify-content-center"
-                          style={{ width: 44, height: 44 }}
-                        >
-                          <i className="fas fa-store text-secondary" style={{ fontSize: 20 }} />
-                        </div>
-                      )}
-                    </div>
+                    {icon ? (
+                      <img
+                        src={icon}
+                        alt={cat.name}
+                        width="44"
+                        height="44"
+                        style={{ objectFit: "contain" }}
+                        loading="lazy"
+                        onError={(e) => {
+                          e.target.style.display = 'none';
+                          const parent = e.target.parentElement;
+                          if (parent) {
+                            const fallback = document.createElement('div');
+                            fallback.className = 'border rounded-3 d-flex align-items-center justify-content-center';
+                            fallback.style.cssText = 'width: 44px; height: 44px';
+                            fallback.innerHTML = '<i class="fas fa-store text-secondary" style="font-size: 20px"></i>';
+                            parent.appendChild(fallback);
+                          }
+                        }}
+                      />
+                    ) : (
+                      <div 
+                        className="border rounded-3 d-flex align-items-center justify-content-center"
+                        style={{ width: 44, height: 44 }}
+                      >
+                        <i className="fas fa-store text-secondary" style={{ fontSize: 20 }} />
+                      </div>
+                    )}
+                  </div>
 
-                    <div className="mt-2 small text-dark fw-medium text-truncate" style={{ maxWidth: 80 }}>
-                      {cat.name}
-                    </div>
-                  </Link>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Show more/less (ONLY mobile) */}
-          {isMobile && featured.length > MOBILE_LIMIT && (
-            <div className="text-center mt-3">
-              <button
-                type="button"
-                className="btn btn-outline-dark btn-sm rounded-pill px-4"
-                onClick={() => setShowAllMobile((prev) => !prev)}
-              >
-                {showAllMobile ? (
-                  <>
-                    <i className="fas fa-chevron-up me-1"></i>
-                    Show less
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-chevron-down me-1"></i>
-                    Show more ({featured.length - MOBILE_LIMIT} more)
-                  </>
-                )}
-              </button>
-            </div>
-          )}
+                  <div className="mt-2 small text-dark fw-medium text-truncate" style={{ maxWidth: 80 }}>
+                    {cat.name}
+                  </div>
+                </Link>
+              </div>
+            );
+          })}
         </div>
-      </section>
-    </>
+
+        {/* Show more/less (ONLY mobile) */}
+        {isMobile && featured.length > MOBILE_LIMIT && (
+          <div className="text-center mt-3">
+            <button
+              type="button"
+              className="btn btn-outline-dark btn-sm rounded-pill px-4"
+              onClick={() => setShowAllMobile((prev) => !prev)}
+            >
+              {showAllMobile ? (
+                <>
+                  <i className="fas fa-chevron-up me-1"></i>
+                  Show less
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-chevron-down me-1"></i>
+                  Show more ({featured.length - MOBILE_LIMIT} more)
+                </>
+              )}
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

@@ -2,22 +2,20 @@
 import { getCompanyLiabilities } from "@/lib/api/global.service";
 import CompanyLiability from "./CompanyLiability";
 
-// This is a Server Component
 export default async function CompanyLiabilityWrapper() {
   try {
     const data = await getCompanyLiabilities();
-    
     const list = Array.isArray(data) ? data : data?.data ?? [];
     const items = list.filter((x) => Number(x.status) === 1);
     
-    const initialData = {
-      items,
-      hasData: items.length > 0
-    };
+    // Only render if items exist
+    if (items.length === 0) {
+      return null;
+    }
     
-    return <CompanyLiability initialData={initialData} />;
+    return <CompanyLiability initialData={{ items }} />;
   } catch (error) {
-    console.error("Failed to fetch company liabilities:", error);
-    return <CompanyLiability initialData={{ items: [], hasData: false }} />;
+    console.error("CompanyLiabilityWrapper error:", error);
+    return null;
   }
 }
