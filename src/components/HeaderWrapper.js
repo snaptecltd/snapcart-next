@@ -1,3 +1,4 @@
+// src/components/HeaderWrapper.js
 import { getNavCategories, getGlobalConfig } from "@/lib/api/global.service";
 import Header from "./Header";
 
@@ -26,7 +27,6 @@ export default async function HeaderWrapper() {
     initialConfig = configData?.data || configData || null;
   } catch (error) {
     console.error('Error fetching header data:', error);
-    // Continue with empty data - header will render with fallbacks
   }
 
   return <Header initialCategories={initialCategories} initialConfig={initialConfig} />;
