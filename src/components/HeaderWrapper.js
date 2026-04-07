@@ -3,17 +3,31 @@ import Header from "./Header";
 
 // This is a Server Component
 export default async function HeaderWrapper() {
-  // Parallel data fetching for better performance
-  const [categoriesData, configData] = await Promise.all([
-    getNavCategories(),
-    getGlobalConfig(),
-  ]);
-  
-  const initialCategories = Array.isArray(categoriesData) 
-    ? categoriesData 
-    : (categoriesData?.data ?? []);
-  
-  const initialConfig = configData?.data || configData || null;
+  let initialCategories = [];
+  let initialConfig = null;
+
+  try {
+    // Parallel data fetching for better performance
+    const [categoriesData, configData] = await Promise.all([
+      getNavCategories().catch(err => {
+        console.error('Failed to fetch nav categories:', err);
+        return [];
+      }),
+      getGlobalConfig().catch(err => {
+        console.error('Failed to fetch global config:', err);
+        return null;
+      }),
+    ]);
+
+    initialCategories = Array.isArray(categoriesData)
+      ? categoriesData
+      : (categoriesData?.data ?? []);
+
+    initialConfig = configData?.data || configData || null;
+  } catch (error) {
+    console.error('Error fetching header data:', error);
+    // Continue with empty data - header will render with fallbacks
+  }
 
   return <Header initialCategories={initialCategories} initialConfig={initialConfig} />;
 }
