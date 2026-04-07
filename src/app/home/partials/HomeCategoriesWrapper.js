@@ -17,9 +17,14 @@ export default async function HomeCategoriesWrapper() {
       hasData: featured.length > 0
     };
     
+    // Only render if featured exists
+    if (featured.length === 0) {
+      return null;
+    }
+    
     return <HomeCategories initialData={initialData} />;
   } catch (error) {
     console.error("Failed to fetch home categories:", error);
-    return <HomeCategories initialData={{ featured: [], hasData: false }} />;
+    return null;
   }
 }

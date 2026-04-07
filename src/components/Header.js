@@ -1,3 +1,4 @@
+// src/components/Header.js
 "use client";
 
 import Link from "next/link";
@@ -9,64 +10,17 @@ import {
   getTrendingSearches,
   getSearchedProducts,
   getCart,
-  getNavCategories, // Add this
-  getGlobalConfig,  // Add this
 } from "@/lib/api/global.service";
-import { useAutoCacheUpdate } from "@/hooks/useAutoCacheUpdate";
 import ProductCard from "@/components/product/ProductCard";
 
 export default function Header({ initialCategories = [], initialConfig = null }) {
-  // State for dynamic updates
-  const [categories, setCategories] = useState(initialCategories);
-  const [config, setConfig] = useState(initialConfig);
+  // State from props (no auto-update)
+  const [categories] = useState(initialCategories);
+  const [config] = useState(initialConfig);
   const logo = config?.company_logo?.path || initialConfig?.company_logo?.path || "/logo.gif";
   const companyName = config?.company_name || initialConfig?.company_name || "Logo";
 
-  // Auto-update for nav categories
-  const { isUpdating: isNavUpdating, refreshData: refreshNav } = useAutoCacheUpdate(
-    'nav-categories',
-    async (forceRefresh) => {
-      const data = await getNavCategories(forceRefresh);
-      const newCategories = Array.isArray(data) ? data : (data?.data ?? []);
-      setCategories(newCategories);
-      return newCategories;
-    },
-    {
-      debounceMs: 100,
-      enablePolling: true,
-      pollInterval: 30000,
-      showToast: true
-    }
-  );
-
-  // Auto-update for global config (logo, etc.)
-  const { isUpdating: isConfigUpdating, refreshData: refreshConfig } = useAutoCacheUpdate(
-    'global-config',
-    async (forceRefresh) => {
-      const data = await getGlobalConfig(forceRefresh);
-      const newConfig = data?.data || data || null;
-      setConfig(newConfig);
-      return newConfig;
-    },
-    {
-      debounceMs: 100,
-      enablePolling: true,
-      pollInterval: 30000,
-      showToast: false
-    }
-  );
-
-  // Listen for toast events
-  useEffect(() => {
-    const handleToast = (e) => {
-      // You can integrate with react-toastify here
-      console.log(e.detail.message);
-    };
-    window.addEventListener('show-toast', handleToast);
-    return () => window.removeEventListener('show-toast', handleToast);
-  }, []);
-
-  // Auth state (rest remains same)
+  // Auth state
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
@@ -91,7 +45,7 @@ export default function Header({ initialCategories = [], initialConfig = null })
     window.location.href = "/";
   };
 
-  // Search state (unchanged)
+  // Search state
   const [showSearch, setShowSearch] = useState(false);
   const [searchValue, setSearchValue] = useState("");
   const [searchModalOpen, setSearchModalOpen] = useState(false);
@@ -160,10 +114,6 @@ export default function Header({ initialCategories = [], initialConfig = null })
   }, []);
 
   const [mobileCatOpen, setMobileCatOpen] = useState(false);
-
-  // Show updating indicator (optional)
-  const showUpdating = isNavUpdating || isConfigUpdating;
-
 
   return (
     <header className={styles.snapheader}>

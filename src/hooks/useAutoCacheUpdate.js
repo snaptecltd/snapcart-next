@@ -1,4 +1,8 @@
 // src/hooks/useAutoCacheUpdate.js
+/**
+ * Currently not used, but can be implemented in client components to auto-refresh data when cache is updated via revalidate API.
+ * It listens for storage events (cross-tab) and custom events (same-tab) to trigger data refresh with optional debouncing and polling.
+ */
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from 'react';

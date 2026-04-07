@@ -22,9 +22,14 @@ export default async function HomeSliderWrapper() {
       hasData: sliders.length > 0 && sidebanners.length >= 2
     };
     
+    // Only render if data exists
+    if (sliders.length === 0 || sidebanners.length < 2) {
+      return null;
+    }
+    
     return <HomeSlider initialData={initialData} />;
   } catch (error) {
     console.error("Failed to fetch main banners:", error);
-    return <HomeSlider initialData={{ sliders: [], sidebanners: [], hasData: false }} />;
+    return null;
   }
 }
