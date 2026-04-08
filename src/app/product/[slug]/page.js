@@ -2,27 +2,17 @@
 import ProductDetails from "./ProductDetails";
 import { getProductDetails, getGlobalConfig } from "@/lib/api/global.service";
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
-import ProductSkeleton from "@/components/ui/ProductSkeleton";
 
 // ISR configuration - Next.js 15+
 export const dynamic = 'force-static';
 export const revalidate = 3600; // Revalidate every hour
 export const dynamicParams = true; // Allow dynamic params
 
-// Generate static paths for popular products (optional)
-// export async function generateStaticParams() {
-//   // You can fetch popular product slugs here
-//   // For now, return empty array - will generate on-demand
-//   return [];
-// }
-
 // Generate metadata with cached data
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   
   try {
-    // Use ISR cached data for metadata
     const product = await getProductDetails(slug);
     const config = await getGlobalConfig();
     const company = config?.company_name || 'Snapcart';
@@ -52,7 +42,7 @@ export async function generateMetadata({ params }) {
   }
 }
 
-// Main product page component with ISR
+// Main product page component with ISR - NO Suspense, direct render
 export default async function ProductPage({ params }) {
   const { slug } = await params;
   
@@ -67,14 +57,13 @@ export default async function ProductPage({ params }) {
     // Prefetch global config
     const configData = await getGlobalConfig();
     
+    // Direct render - no Suspense wrapper
     return (
-      <Suspense fallback={<ProductSkeleton />}>
-        <ProductDetails 
-          initialProduct={productData}
-          initialConfig={configData}
-          slug={slug}
-        />
-      </Suspense>
+      <ProductDetails 
+        initialProduct={productData}
+        initialConfig={configData}
+        slug={slug}
+      />
     );
   } catch (error) {
     console.error('Product page error:', error);
@@ -82,7 +71,7 @@ export default async function ProductPage({ params }) {
   }
 }
 
-// Add revalidation endpoint for webhooks
+// Generate static params for popular products
 export async function generateStaticParams() {
   // Optional: Pre-render popular products
   return [];
