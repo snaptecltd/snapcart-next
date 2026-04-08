@@ -293,6 +293,32 @@ export async function getSearchedProducts(query) {
   return res.data;
 }
 
+// Get filtered products with ISR caching
+export async function getFilteredProducts(filters, forceRefresh = false) {
+  // Create a cache key based on filters
+  const cacheKey = `filtered-products-${JSON.stringify(filters)}`;
+  
+  if (forceRefresh) {
+    revalidateCustomTag(cacheKey);
+    revalidateCustomTag('products');
+  }
+  
+  return withCache(
+    cacheKey,
+    async () => {
+      const res = await api.get(ENDPOINTS.PRODUCT_FILTER, {
+        params: filters,
+      });
+      return res.data;
+    },
+    [cacheKey, 'products', 'filtered-products'],
+    { 
+      revalidate: 3600, // Revalidate every hour
+      logEnabled: process.env.NODE_ENV === 'development'
+    }
+  );
+}
+
 export async function filterProducts(filters) {
   const res = await api.get(ENDPOINTS.PRODUCT_FILTER, {
     params: filters,
