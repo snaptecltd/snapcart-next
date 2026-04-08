@@ -293,6 +293,32 @@ export async function getSearchedProducts(query) {
   return res.data;
 }
 
+// Get filtered products with ISR caching
+export async function getFilteredProducts(filters, forceRefresh = false) {
+  // Create a cache key based on filters
+  const cacheKey = `filtered-products-${JSON.stringify(filters)}`;
+  
+  if (forceRefresh) {
+    revalidateCustomTag(cacheKey);
+    revalidateCustomTag('products');
+  }
+  
+  return withCache(
+    cacheKey,
+    async () => {
+      const res = await api.get(ENDPOINTS.PRODUCT_FILTER, {
+        params: filters,
+      });
+      return res.data;
+    },
+    [cacheKey, 'products', 'filtered-products'],
+    { 
+      revalidate: 3600, // Revalidate every hour
+      logEnabled: process.env.NODE_ENV === 'development'
+    }
+  );
+}
+
 export async function filterProducts(filters) {
   const res = await api.get(ENDPOINTS.PRODUCT_FILTER, {
     params: filters,
@@ -300,14 +326,46 @@ export async function filterProducts(filters) {
   return res.data;
 }
 
-export async function getProductDetails(slug) {
-  const res = await api.get(`${ENDPOINTS.PRODUCT_DETAILS}/${slug}`);
-  return res.data;
+// ISR enabled function for product details
+export async function getProductDetails(slug, forceRefresh = false) {
+  const cacheKey = `product-${slug}`;
+  
+  if (forceRefresh) {
+    revalidateCustomTag(cacheKey);
+    revalidateCustomTag('products'); // Bulk revalidation for all products
+  }
+  
+  return withCache(
+    cacheKey,
+    async () => {
+      const res = await api.get(`${ENDPOINTS.PRODUCT_DETAILS}/${slug}`, {
+        timeout: 15000,
+      });
+      return res.data;
+    },
+    [cacheKey, 'products', `product-${slug}`]
+  );
 }
 
-export async function getRelatedProducts(productId) {
-  const res = await api.get(`${ENDPOINTS.RELATED_PRODUCTS}/${productId}`);
-  return res.data;
+
+// ISR enabled function for related products
+export async function getRelatedProducts(productId, forceRefresh = false) {
+  const cacheKey = `related-products-${productId}`;
+  
+  if (forceRefresh) {
+    revalidateCustomTag(cacheKey);
+  }
+  
+  return withCache(
+    cacheKey,
+    async () => {
+      const res = await api.get(`${ENDPOINTS.RELATED_PRODUCTS}/${productId}`, {
+        timeout: 10000,
+      });
+      return res.data;
+    },
+    [cacheKey, 'related-products']
+  );
 }
 
 export async function registerUser(data) {

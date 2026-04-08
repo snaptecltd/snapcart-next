@@ -1,32 +1,78 @@
+// app/product/[slug]/page.js
 import ProductDetails from "./ProductDetails";
-import { getProductDetails } from "@/lib/api/global.service";
-import { getGlobalConfig } from '@/lib/api/global.service';
+import { getProductDetails, getGlobalConfig } from "@/lib/api/global.service";
+import { notFound } from 'next/navigation';
 
+// ISR configuration - Next.js 15+
+export const dynamic = 'force-static';
+export const revalidate = 3600; // Revalidate every hour
+export const dynamicParams = true; // Allow dynamic params
+
+// Generate metadata with cached data
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const product = await getProductDetails(slug);
-  const config = await getGlobalConfig();
-  const company = config?.company_name || 'Snapcart';
+  
+  try {
+    const product = await getProductDetails(slug);
+    const config = await getGlobalConfig();
+    const company = config?.company_name || 'Snapcart';
 
-  const image =
-    product.thumbnail_full_url?.path ||
-    product.images_full_url?.[0]?.path;
+    const image = product.thumbnail_full_url?.path ||
+      product.images_full_url?.[0]?.path;
 
-  return {
-    title: `${product.name} | ${company}`,
-    description: product.short_details?.replace(/<[^>]+>/g, "").slice(0, 160),
-    openGraph: {
-      type: "website",
-      title: product.name,
-      description: product.short_details,
-      images: image ? [{ url: image }] : [],
-    },
-    twitter: {
-      card: "summary_large_image",
-    },
-  };
+    return {
+      title: `${product.name} | ${company}`,
+      description: product.short_details?.replace(/<[^>]+>/g, "").slice(0, 160),
+      openGraph: {
+        type: "website",
+        title: product.name,
+        description: product.short_details,
+        images: image ? [{ url: image }] : [],
+      },
+      twitter: {
+        card: "summary_large_image",
+      },
+    };
+  } catch (error) {
+    console.error('Metadata generation error:', error);
+    return {
+      title: 'Product Not Found',
+      description: 'The requested product could not be found.',
+    };
+  }
 }
 
-export default function ProductPage({ params }) {
-  return <ProductDetails />;
+// Main product page component with ISR - NO Suspense, direct render
+export default async function ProductPage({ params }) {
+  const { slug } = await params;
+  
+  try {
+    // Prefetch product data with ISR
+    const productData = await getProductDetails(slug);
+    
+    if (!productData || !productData.id) {
+      notFound();
+    }
+    
+    // Prefetch global config
+    const configData = await getGlobalConfig();
+    
+    // Direct render - no Suspense wrapper
+    return (
+      <ProductDetails 
+        initialProduct={productData}
+        initialConfig={configData}
+        slug={slug}
+      />
+    );
+  } catch (error) {
+    console.error('Product page error:', error);
+    notFound();
+  }
+}
+
+// Generate static params for popular products
+export async function generateStaticParams() {
+  // Optional: Pre-render popular products
+  return [];
 }
