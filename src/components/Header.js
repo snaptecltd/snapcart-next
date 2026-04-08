@@ -4,6 +4,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState, useRef } from "react";
+import { usePathname } from "next/navigation";
 import styles from "../styles/Header.module.css";
 import {
   logoutUser,
@@ -54,6 +55,18 @@ export default function Header({ initialCategories = [], initialConfig = null })
   const [searchLoading, setSearchLoading] = useState(false);
   const searchInputRef = useRef();
   const [mounted, setMounted] = useState(false);
+
+  // Close search modal on route change
+  const pathname = usePathname();
+  useEffect(() => {
+    if (searchModalOpen) {
+      setSearchModalOpen(false);
+      setShowSearch(false);
+      setSearchValue("");
+      setSearched([]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   useEffect(() => {
     setMounted(true);
