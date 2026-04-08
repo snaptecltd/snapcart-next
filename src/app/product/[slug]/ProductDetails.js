@@ -1,15 +1,21 @@
 "use client";
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { getProductDetails, getRelatedProducts, addToCart, checkRestockRequest, requestProductRestock, getEmiBanks } from "@/lib/api/global.service";
+import { 
+  getProductDetails, 
+  getRelatedProducts, 
+  addToCart, 
+  checkRestockRequest, 
+  requestProductRestock, 
+  getEmiBanks,
+  getGlobalConfig
+} from "@/lib/api/global.service";
 import { toast } from "react-toastify";
 import Breadcrumb from "@/components/html/Breadcrumb";
 import ProductCardType2 from "@/components/product/ProductCardType2";
 import ProductCard from "@/components/product/ProductCard";
-import { getGlobalConfig } from "@/lib/api/global.service";
-
 
 function moneyBDT(value) {
   const n = Number(value || 0);
@@ -21,7 +27,6 @@ function parseFaqs(faqs) {
   try {
     if (typeof faqs === "string") faqs = JSON.parse(faqs);
     if (Array.isArray(faqs)) return faqs;
-    // Laravel style: {en: "[]", bd: "[]"}
     const lang = typeof window !== "undefined" ? (navigator.language?.slice(0,2) || "en") : "en";
     let arr = [];
     if (faqs[lang]) arr = JSON.parse(faqs[lang]);
@@ -32,15 +37,18 @@ function parseFaqs(faqs) {
   }
 }
 
-// Helper function to normalize strings (lowercase and remove spaces)
 const normalizeString = (str) => {
   return String(str || "").toLowerCase().replace(/\s+/g, '');
 };
 
-export default function ProductDetails() {
-  const { slug } = useParams();
+export default function ProductDetails({ initialProduct, initialConfig, slug: propSlug }) {
+  const { slug: paramSlug } = useParams();
+  const slug = propSlug || paramSlug;
   const router = useRouter();
-  const [product, setProduct] = useState(null);
+  
+  // Use initial data from server for instant load
+  const [product, setProduct] = useState(initialProduct || null);
+  const [config, setConfig] = useState(initialConfig || null);
   const [mainImg, setMainImg] = useState("");
   const [selectedColor, setSelectedColor] = useState(null);
   const [selectedOptions, setSelectedOptions] = useState({});
@@ -57,34 +65,41 @@ export default function ProductDetails() {
   const [restockStatus, setRestockStatus] = useState(null);
   const [restockLoading, setRestockLoading] = useState(false);
   const [isAuth, setIsAuth] = useState(false);
+  const [loading, setLoading] = useState(!initialProduct);
+  
   const carouselRef = useRef(null);
-  const { data: config } = getGlobalConfig();
+  
   const companyWhatsapp = config?.company_whatsapp;
   const is_emi_enabled = config?.is_emi_enabled;
   const whatsappActive = companyWhatsapp?.status === "1";
   const whatsappPhone = (companyWhatsapp?.phone || "").replace(/^\+/, "");
 
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => { 
+    setMounted(true);
+    
+    // Prefetch related products in background
+    if (product?.id) {
+      const prefetchRelated = async () => {
+        try {
+          const related = await getRelatedProducts(product.id);
+          setRelatedProducts(Array.isArray(related) ? related : related?.products || []);
+        } catch (error) {
+          console.error('Failed to prefetch related products:', error);
+        }
+      };
+      prefetchRelated();
+    }
+  }, []);
 
-  // Reset product when slug changes
-  useEffect(() => {
-    if (!slug || !mounted) return;
-    setProduct(null);
-  }, [slug, mounted]);
-
-  // Helper function to build variation type string from selected options
+  // Helper functions (same as before)
   const buildVariationType = (options, color) => {
     const parts = [];
-    
-    // Add color if selected (normalize color name)
     if (color) {
       const colorName = product?.colors?.find(c => 
         normalizeString(c) === normalizeString(color)
       ) || color;
       parts.push(colorName);
     }
-    
-    // Add other selected options in the correct order
     if (product?.choice_options) {
       product.choice_options.forEach(choice => {
         if (options[choice.name]) {
@@ -92,73 +107,48 @@ export default function ProductDetails() {
         }
       });
     }
-    
     return parts.join("-");
   };
 
-  // Helper function to find variation based on selected options
   const findVariationFromOptions = (options, color) => {
     if (!product?.variation) return null;
-    
     const variationType = buildVariationType(options, color);
-    
-    // Try to find exact match first
     let variation = product.variation.find(v => v.type === variationType);
-    
-    // If not found, try normalized comparison
     if (!variation) {
       const normalizedSearchType = normalizeString(variationType);
       variation = product.variation.find(v => 
         normalizeString(v.type) === normalizedSearchType
       );
     }
-    
     return variation || null;
   };
 
-  // Function to get default selections from product data
   const getDefaultSelectionsFromData = (productData) => {
     if (!productData?.variation) return { color: null, options: {} };
-    
-    // Find default variation (is_default = 1)
     const defaultVariation = productData.variation.find(v => Number(v.is_default) === 1) || productData.variation[0];
-    
     if (!defaultVariation) return { color: null, options: {} };
-    
-    console.log("Default variation found:", defaultVariation);
     
     const defaultOptions = {};
     const variationParts = defaultVariation.type.split("-");
-    
-    console.log("Variation parts:", variationParts);
-    
-    // First part is always the color
     let defaultColor = null;
+    
     if (productData.colors?.length > 0 && variationParts.length > 0) {
       const colorPart = variationParts[0];
-      // Find matching color from colors array (case-insensitive, ignore spaces)
       const matchedColor = productData.colors.find(c => 
         normalizeString(c) === normalizeString(colorPart)
       );
-      if (matchedColor) {
-        defaultColor = matchedColor;
-        console.log("Default color found:", defaultColor);
-      }
+      if (matchedColor) defaultColor = matchedColor;
     }
     
-    // Remaining parts are choice options in order
     if (productData.choice_options && variationParts.length > 1) {
-      // Skip the first part (color), map remaining to choice options
       productData.choice_options.forEach((choice, index) => {
-        const optionIndex = index + 1; // +1 because first part is color
+        const optionIndex = index + 1;
         if (variationParts[optionIndex]) {
-          // Check if this option value exists in the choice options list
           const optionExists = choice.options.some(opt => 
             normalizeString(opt) === normalizeString(variationParts[optionIndex])
           );
           if (optionExists) {
             defaultOptions[choice.name] = variationParts[optionIndex];
-            console.log(`Default option for ${choice.name}:`, variationParts[optionIndex]);
           }
         }
       });
@@ -167,35 +157,21 @@ export default function ProductDetails() {
     return { color: defaultColor, options: defaultOptions };
   };
 
-  // Enhanced version that applies consistent border thickness to all elements
   const normalizeTableHtml = (html) => {
     if (!html) return html;
-    
-    let currentBorderWidth = 1; // Default
-    
-    // Process the HTML
+    let currentBorderWidth = 1;
     return html.replace(/<table\s*([^>]*)>/gi, (match, attributes) => {
-      // Extract border attribute value
       const borderMatch = attributes.match(/border=["']?(\d+)["']?/i);
       currentBorderWidth = borderMatch ? parseInt(borderMatch[1]) : 1;
-      
-      // Build style string with dynamic border width
       let styleStr = `style="border:${currentBorderWidth}px solid #dee2e6!important;border-collapse:collapse!important;width:100%!important;margin-bottom:1rem!important;"`;
-      
-      // Remove any existing style or border attributes
       const cleanAttributes = attributes
         .replace(/style=["'][^"']*["']/gi, '')
         .replace(/border=["']?\d+["']?/gi, '')
         .trim();
-      
       return `<table ${cleanAttributes} ${styleStr} data-border-width="${currentBorderWidth}">`;
     })
     .replace(/<td\s*([^>]*)>/gi, (match, attributes) => {
-      // For cells, we need to know the current table's border width
-      // This is a simplified approach - you might need a more sophisticated parser for nested tables
       const cleanAttributes = attributes.replace(/style=["'][^"']*["']/gi, '').trim();
-      
-      // Use CSS variable approach or inherit from parent
       return `<td ${cleanAttributes} style="border:${currentBorderWidth}px solid #dee2e6!important;padding:0.75rem!important;vertical-align:top!important;">`;
     })
     .replace(/<th\s*([^>]*)>/gi, (match, attributes) => {
@@ -208,95 +184,97 @@ export default function ProductDetails() {
     });
   };
 
-  // Main product fetch effect
+  // Initialize product data from server props
   useEffect(() => {
-    if (!slug || !mounted) return;
+    if (!initialProduct && slug && mounted) {
+      // Fetch product data if not provided (dynamic route)
+      setLoading(true);
+      getProductDetails(slug).then((data) => {
+        console.log("Product data fetched:", data);
+        setProduct(data);
+        initializeProductData(data);
+        setLoading(false);
+      }).catch(error => {
+        console.error("Error fetching product:", error);
+        setLoading(false);
+      });
+    } else if (initialProduct) {
+      // Use initial data from server
+      initializeProductData(initialProduct);
+    }
+  }, [slug, mounted, initialProduct]);
+
+  // Initialize product data helper
+  const initializeProductData = (data) => {
+    if (!data) return;
     
-    setProduct(null); // Clear product to show loading
-    
-    getProductDetails(slug).then((data) => {
-      console.log("Product data received:", data);
-      setProduct(data);
+    if (data?.images_full_url?.length) setMainImg(data.images_full_url[0].path);
+    else if (data?.thumbnail_full_url?.path) setMainImg(data.thumbnail_full_url.path);
 
-      if (data?.images_full_url?.length) setMainImg(data.images_full_url[0].path);
-      else if (data?.thumbnail_full_url?.path) setMainImg(data.thumbnail_full_url.path);
+    const specCount = (data?.specifications || []).filter(s => s?.pivot?.value).length;
+    setTab(specCount > 0 ? "spec" : "desc");
 
-      // Hide spec tab if no specification
-      const specCount = (data?.specifications || []).filter(s => s?.pivot?.value).length;
-      setTab(specCount > 0 ? "spec" : "desc");
-
-      // Set default selections based on is_default variation
-      if (data?.variation?.length > 0) {
-        const { color, options } = getDefaultSelectionsFromData(data);
-        
-        console.log("Default selections to apply:", { color, options });
-        
-        // Set default color
-        if (color) {
-          setSelectedColor(color);
-          
-          // Update main image based on selected color
-          const colorImage = data.color_images_full_url_for_api?.find(c => 
-            normalizeString(c.color) === normalizeString(color)
-          );
-          if (colorImage?.image_name?.path) {
-            setMainImg(colorImage.image_name.path);
-          }
-        } else if (data.color_images_full_url_for_api?.length > 0) {
-          // Fallback: if no default color but colors exist, select first
-          setSelectedColor(data.color_images_full_url_for_api[0].color);
+    if (data?.variation?.length > 0) {
+      const { color, options } = getDefaultSelectionsFromData(data);
+      if (color) {
+        setSelectedColor(color);
+        const colorImage = data.color_images_full_url_for_api?.find(c => 
+          normalizeString(c.color) === normalizeString(color)
+        );
+        if (colorImage?.image_name?.path) {
+          setMainImg(colorImage.image_name.path);
         }
-        
-        // Set default options
-        setSelectedOptions(options);
-      } else if (data?.color_images_full_url_for_api?.length > 0) {
-        // If no variations but colors exist, select first color
+      } else if (data.color_images_full_url_for_api?.length > 0) {
         setSelectedColor(data.color_images_full_url_for_api[0].color);
       }
+      setSelectedOptions(options);
+    } else if (data?.color_images_full_url_for_api?.length > 0) {
+      setSelectedColor(data.color_images_full_url_for_api[0].color);
+    }
 
-      // Store full product data in localStorage
-      if (data?.id) {
-        let viewed = [];
-        try {
-          const stored = localStorage.getItem("snapcart_recently_viewed");
-          if (stored) viewed = JSON.parse(stored);
-        } catch (e) {
-          viewed = [];
-        }
-
-        viewed = viewed.filter(p => p.id !== data.id);
-
-        const productData = {
-          id: data.id,
-          name: data.name,
-          slug: data.slug,
-          unit_price: data.unit_price,
-          discount: data.discount,
-          discount_type: data.discount_type,
-          thumbnail_full_url: data.thumbnail_full_url,
-          variation: data.variation,
-          current_stock: data.current_stock,
-          images_full_url: data.images_full_url,
-          color_images_full_url_for_api: data.color_images_full_url_for_api,
-          colors_formatted: data.colors_formatted,
-        };
-
-        viewed.unshift(productData);
-        viewed = viewed.slice(0, 5);
-        localStorage.setItem("snapcart_recently_viewed", JSON.stringify(viewed));
+    // Store in localStorage for recently viewed
+    if (data?.id && mounted) {
+      let viewed = [];
+      try {
+        const stored = localStorage.getItem("snapcart_recently_viewed");
+        if (stored) viewed = JSON.parse(stored);
+      } catch (e) {
+        viewed = [];
       }
-    }).catch(error => {
-      console.error("Error fetching product:", error);
-    });
-  }, [slug, mounted]);
 
-  // Update selectedVariationData when selectedOptions or selectedColor changes
+      viewed = viewed.filter(p => p.id !== data.id);
+      const productData = {
+        id: data.id,
+        name: data.name,
+        slug: data.slug,
+        unit_price: data.unit_price,
+        discount: data.discount,
+        discount_type: data.discount_type,
+        thumbnail_full_url: data.thumbnail_full_url,
+        variation: data.variation,
+        current_stock: data.current_stock,
+        images_full_url: data.images_full_url,
+        color_images_full_url_for_api: data.color_images_full_url_for_api,
+        colors_formatted: data.colors_formatted,
+      };
+      viewed.unshift(productData);
+      viewed = viewed.slice(0, 5);
+      localStorage.setItem("snapcart_recently_viewed", JSON.stringify(viewed));
+      setRecentlyViewed(viewed);
+    }
+  };
+
+  // Fetch config if not provided
+  useEffect(() => {
+    if (!initialConfig && mounted) {
+      getGlobalConfig().then(setConfig).catch(console.error);
+    }
+  }, [mounted, initialConfig]);
+
+  // Update selectedVariationData
   useEffect(() => {
     if (product) {
-      console.log("Selected options changed:", selectedOptions);
-      console.log("Selected color changed:", selectedColor);
       const variation = findVariationFromOptions(selectedOptions, selectedColor);
-      console.log("Found variation:", variation);
       setSelectedVariationData(variation);
     }
   }, [selectedOptions, selectedColor, product]);
@@ -313,7 +291,7 @@ export default function ProductDetails() {
     }
   }, [selectedColor, product]);
 
-  // Load recently viewed products
+  // Load recently viewed from localStorage on mount
   useEffect(() => {
     if (!mounted) return;
     try {
@@ -325,9 +303,9 @@ export default function ProductDetails() {
     }
   }, [mounted]);
 
-  // Fetch related products
+  // Fetch related products if not already loaded
   useEffect(() => {
-    if (!product?.id || !mounted) return;
+    if (!product?.id || relatedProducts.length > 0 || relatedLoading) return;
     setRelatedLoading(true);
     getRelatedProducts(product.id)
       .then((data) => {
@@ -335,22 +313,12 @@ export default function ProductDetails() {
       })
       .catch(() => setRelatedProducts([]))
       .finally(() => setRelatedLoading(false));
-  }, [product?.id, mounted]);
-
-  // Carousel navigation
-  const handleCarouselScroll = (direction) => {
-    if (!carouselRef.current) return;
-    const scrollAmount = 300;
-    const current = carouselRef.current.scrollLeft;
-    const target = direction === "next" ? current + scrollAmount : current - scrollAmount;
-    carouselRef.current.scrollTo({ left: target, behavior: "smooth" });
-  };
+  }, [product?.id]);
 
   // Addons State
   const [addons, setAddons] = useState([]);
   const [selectedAddons, setSelectedAddons] = useState([]);
 
-  // Parse Addons when product loads
   useEffect(() => {
     if (!product?.addons) {
       setAddons([]);
@@ -368,25 +336,19 @@ export default function ProductDetails() {
     setSelectedAddons(parsed.filter(a => Number(a.addons_price) === 0).map(a => a.id));
   }, [product]);
 
-  // Handle Addon Checkbox Change
   const handleAddonCheck = (id) => {
     setSelectedAddons((prev) =>
       prev.includes(id) ? prev.filter((aid) => aid !== id) : [...prev, id]
     );
   };
 
-  // Calculate price with discount
   const calculatePrice = () => {
     if (!product) return { price: 0, oldPrice: null };
-
     let price = product.unit_price;
     let oldPrice = null;
 
-    // If variation is selected, use variation price and discount
     if (selectedVariationData) {
       price = selectedVariationData.price;
-      
-      // Apply variation discount if exists
       if (selectedVariationData.discount > 0) {
         if (selectedVariationData.discount_type === "flat") {
           oldPrice = price;
@@ -397,7 +359,6 @@ export default function ProductDetails() {
         }
       }
     } else {
-      // Apply product-level discount
       if (product.discount_type === "flat" && product.discount > 0) {
         oldPrice = price;
         price = price - product.discount;
@@ -406,11 +367,9 @@ export default function ProductDetails() {
         price = price - Math.round(price * product.discount / 100);
       }
     }
-
     return { price, oldPrice };
   };
 
-  // Calculate stock based on selected variation
   let stock = 0;
   if (product) {
     if (selectedVariationData) {
@@ -420,7 +379,6 @@ export default function ProductDetails() {
     }
   }
 
-  // Add to Cart handler
   const handleAddToCart = async (redirectToCart = false) => {
     if (adding || stock < 1) return;
     setAdding(true);
@@ -430,23 +388,19 @@ export default function ProductDetails() {
         quantity: qty,
       };
 
-      // Add guest_id if not authenticated
       if (!isAuth) {
         const guestId = localStorage.getItem("guest_id");
         if (guestId) payload.guest_id = guestId;
       }
 
-      // Add color if selected (as color name from colors array)
       if (selectedColor && product.colors) {
         payload.color = selectedColor;
       }
 
-      // Add variant (combined variation string)
       if (selectedVariationData) {
         payload.variant = selectedVariationData.type;
       }
 
-      // Add individual choice options (choice_1, choice_2, etc.)
       if (product.choice_options && Object.keys(selectedOptions).length > 0) {
         product.choice_options.forEach((choice) => {
           const optionValue = selectedOptions[choice.name];
@@ -456,16 +410,12 @@ export default function ProductDetails() {
         });
       }
 
-      // Remove undefined/null fields
       Object.keys(payload).forEach(
         (k) => (payload[k] === undefined || payload[k] === null) && delete payload[k]
       );
 
-      console.log("Add to Cart Payload:", payload);
-
       await addToCart(payload);
 
-      // Add checked addons
       for (const addon of addons) {
         if (selectedAddons.includes(addon.id)) {
           await addToCart({
@@ -488,12 +438,10 @@ export default function ProductDetails() {
     setAdding(false);
   };
 
-  // Detect auth on mount
   useEffect(() => {
     setIsAuth(typeof window !== "undefined" && !!localStorage.getItem("snapcart_token"));
   }, [mounted]);
 
-  // Check restock status
   useEffect(() => {
     if (!mounted || !product?.id) return;
     if (stock > 0) {
@@ -511,7 +459,6 @@ export default function ProductDetails() {
     }
   }, [mounted, product?.id, stock, isAuth]);
 
-  // Restock request handler
   const handleRestockRequest = async () => {
     if (restockLoading || restockStatus === "requested") return;
     setRestockLoading(true);
@@ -525,7 +472,6 @@ export default function ProductDetails() {
     setRestockLoading(false);
   };
 
-  // EMI Modal State
   const [emiModalOpen, setEmiModalOpen] = useState(false);
   const [emiBanks, setEmiBanks] = useState([]);
   const [emiLoading, setEmiLoading] = useState(false);
@@ -533,7 +479,6 @@ export default function ProductDetails() {
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [emiPrice, setEmiPrice] = useState(0);
 
-  // Fetch EMI banks when modal opens
   useEffect(() => {
     if (!emiModalOpen) return;
     setEmiLoading(true);
@@ -543,7 +488,6 @@ export default function ProductDetails() {
       .finally(() => setEmiLoading(false));
   }, [emiModalOpen]);
 
-  // Set default price and reset selection when modal opens
   useEffect(() => {
     if (!emiModalOpen || !product) return;
     const { price } = calculatePrice();
@@ -552,7 +496,6 @@ export default function ProductDetails() {
     setSelectedPlan(null);
   }, [emiModalOpen, product, selectedVariationData]);
 
-  // Calculate EMI
   const calcEmi = (plan, price) => {
     if (!plan || !price) return { emi: 0, total: 0, effectiveCost: 0 };
     const chargePercent = parseFloat(plan.charge_percent || 0);
@@ -566,7 +509,6 @@ export default function ProductDetails() {
     };
   };
 
-  // Review image preview modal
   const [previewImg, setPreviewImg] = useState(null);
   const handlePreview = (imgList, idx) => {
     setPreviewImg({ list: imgList, idx });
@@ -575,8 +517,24 @@ export default function ProductDetails() {
   const showPrev = () => setPreviewImg((p) => ({ ...p, idx: (p.idx - 1 + p.list.length) % p.list.length }));
   const showNext = () => setPreviewImg((p) => ({ ...p, idx: (p.idx + 1) % p.list.length }));
 
+  const handleCarouselScroll = (direction) => {
+    if (!carouselRef.current) return;
+    const scrollAmount = 300;
+    const current = carouselRef.current.scrollLeft;
+    const target = direction === "next" ? current + scrollAmount : current - scrollAmount;
+    carouselRef.current.scrollTo({ left: target, behavior: "smooth" });
+  };
+
+  const handleMouseMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setZoomPos({
+      x: ((e.clientX - rect.left) / rect.width) * 100,
+      y: ((e.clientY - rect.top) / rect.height) * 100,
+    });
+  };
+
   if (!mounted) return null;
-  if (!product) {
+  if (loading || !product) {
     return (
       <div className="container py-5 text-center">
         <div className="spinner-border text-primary" />
@@ -584,7 +542,6 @@ export default function ProductDetails() {
     );
   }
 
-  // Breadcrumbs
   const breadcrumbItems = [
     ...(product.category ? [{
       label: product.category.name,
@@ -601,7 +558,6 @@ export default function ProductDetails() {
     { label: product.name }
   ];
 
-  // Gallery images based on selected color
   let galleryImages = product.images_full_url || [];
   if (selectedColor && product.color_images_full_url_for_api?.length) {
     const colorImg = product.color_images_full_url_for_api.find(c => 
@@ -615,7 +571,6 @@ export default function ProductDetails() {
     }
   }
 
-  // Color swatches from colors array
   const colorSwatches = product.colors?.map((colorName) => {
     const colorImage = product.color_images_full_url_for_api?.find(c => 
       normalizeString(c.color) === normalizeString(colorName)
@@ -626,20 +581,9 @@ export default function ProductDetails() {
       code: colorImage?.color_code,
     };
   }).filter(Boolean);
-  
-  // Price calculation
+
   const { price, oldPrice } = calculatePrice();
 
-  // Handle zoom
-  const handleMouseMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    setZoomPos({
-      x: ((e.clientX - rect.left) / rect.width) * 100,
-      y: ((e.clientY - rect.top) / rect.height) * 100,
-    });
-  };
-
-  // Specification table
   const specificationRows = (product.specifications || [])
     .filter((s) => s?.pivot?.value)
     .map((s, idx) => (
@@ -650,11 +594,8 @@ export default function ProductDetails() {
     ));
 
   const hasSpec = specificationRows.length > 0;
-
-  // FAQ
   const faqs = parseFaqs(product.faqs);
 
-  // Review breakdown helper
   function getRatingBreakdown(reviews) {
     const breakdown = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
     (reviews || []).forEach(r => {
@@ -708,7 +649,6 @@ export default function ProductDetails() {
                   borderRadius: 12,
                 }}
               />
-              {/* Zoom lens */}
               {zoom && (
                 <div
                   style={{
@@ -728,7 +668,6 @@ export default function ProductDetails() {
                 />
               )}
             </div>
-            {/* Thumbnails */}
             <div className="d-flex gap-2 mt-3 justify-content-center flex-wrap">
               {galleryImages.map((img, idx) => (
                 <div
@@ -754,11 +693,11 @@ export default function ProductDetails() {
             </div>
           </div>
         </div>
+        
         {/* Right: Product Info */}
         <div className="col-12 col-lg-6 p-0">
           <div className="ps-lg-3">
             <div className="bg-white rounded-4 p-4 shadow-sm border h-100 d-flex flex-column">
-              {/* Brand badge */}
               {product.brand && (
                 <div className="mb-2 d-flex align-items-center gap-2">
                   <Link
@@ -800,7 +739,6 @@ export default function ProductDetails() {
                 </span>
               </div>
               <div className="w-100">
-                {/* Short details */}
                 {product.short_details && (
                   <div 
                     className="my-3" 
@@ -818,7 +756,6 @@ export default function ProductDetails() {
             </div>
           
             <div className="bg-white rounded-4 p-4 my-3 shadow-sm border h-100 d-flex flex-column">
-              {/* Color selection - using colors array */}
               {colorSwatches?.length > 0 && (
                 <div className="mb-3">
                   <div className="fw-semibold mb-1">Color:</div>
@@ -858,7 +795,6 @@ export default function ProductDetails() {
                 </div>
               )}
               
-              {/* Choice Options (RAM, Storage, etc.) */}
               {product.choice_options?.length > 0 && (
                 <div className="mb-3">
                   {product.choice_options.map((choice) => (
@@ -897,7 +833,6 @@ export default function ProductDetails() {
                 </div>
               )}
               
-              {/* Quantity */}
               <div className="mb-3">
                 <div className="fw-semibold mb-1">Select Quantity:</div>
                 <div className="input-group" style={{ maxWidth: 140 }}>
@@ -921,13 +856,12 @@ export default function ProductDetails() {
                     type="button"
                     onClick={() => setQty((q) => Math.min(stock, q + 1))}
                     disabled={qty >= stock}
-                    title = {qty >= stock ? "Maximum quantity reached" : ""}
+                    title={qty >= stock ? "Maximum quantity reached" : ""}
                   >{qty >= stock ? "Max" : "+"}</button>
                 </div>
               </div>
             </div>  
             
-            {/* Product Add-ons Section */}
             {addons.length > 0 && (
               <div className="bg-white rounded-4 p-4 my-3 shadow-sm border">
                 <div className="fw-bold mb-3">Product Add-ons</div>
@@ -984,7 +918,6 @@ export default function ProductDetails() {
             )}
             
             <div className="bg-white rounded-4 p-4 shadow-sm border h-100 d-flex flex-column">
-              {/* Actions */}
               <div className="d-flex gap-3 mb-3 flex-wrap">
                 {stock > 0 ? (
                   <>
@@ -1038,7 +971,6 @@ export default function ProductDetails() {
               </div>
             </div>
             
-            {/* EMI, Whatsapp, etc. */}
             <div className="d-flex gap-3 mt-3 align-items-center flex-wrap">
               {is_emi_enabled && (
                 <span className="badge bg-light text-dark border px-3 py-2">
@@ -1074,7 +1006,7 @@ export default function ProductDetails() {
         </div>
       </div>
 
-      {/* Tabs: Specification, Description, FAQ, Reviews */}
+      {/* Tabs Section */}
       <div className="row mt-5">
         <div className="col-12 col-lg-8">
           <div className="d-flex gap-2 mb-4 flex-wrap">
@@ -1132,7 +1064,7 @@ export default function ProductDetails() {
             {tab === "desc" && (
               <>
                 <h4 className="fw-bold mb-3">Description</h4>
-                <div dangerouslySetInnerHTML={{  __html: normalizeTableHtml(product.details) || "<div class='text-muted'>No description found.</div>" }} />
+                <div dangerouslySetInnerHTML={{ __html: normalizeTableHtml(product.details) || "<div class='text-muted'>No description found.</div>" }} />
               </>
             )}
             {tab === "faq" && (
@@ -1248,7 +1180,6 @@ export default function ProductDetails() {
                   </div>
                 ))}
                 
-                {/* Image Preview Modal */}
                 {previewImg && (
                   <div
                     className="review-img-modal"
@@ -1326,7 +1257,6 @@ export default function ProductDetails() {
         </div>
         
         <div className="col-12 col-lg-4">
-          {/* recently viewed products place holder */}
           {recentlyViewed.length > 0 && (
             <div className="bg-white p-3">
               <h5 className="fw-bold mb-3">
@@ -1335,7 +1265,6 @@ export default function ProductDetails() {
               <div className="d-flex flex-column gap-3">
                 {recentlyViewed.map((p, idx) => (
                   <div key={`${p.id}-${idx}`} style={{ position: "relative" }}>
-                    {/* Show "Currently Viewing" badge if this is the current product */}
                     {p.id === product.id && (
                       <div
                         style={{
@@ -1389,7 +1318,6 @@ export default function ProductDetails() {
               </div>
             </div>
 
-            {/* Carousel */}
             <div
               ref={carouselRef}
               className="d-flex gap-3 overflow-auto pb-3"
@@ -1438,7 +1366,6 @@ export default function ProductDetails() {
               overflow: "hidden"
             }}
           >
-            {/* Left Section - Banks */}
             <div style={{ 
               width: window.innerWidth < 768 ? "100%" : 315,
               borderRight: window.innerWidth < 768 ? "none" : "1px solid #eee",
@@ -1448,7 +1375,6 @@ export default function ProductDetails() {
               maxHeight: window.innerWidth < 768 ? "35%" : "100%",
               background: "#fff"
             }}>
-              {/* Banks Header */}
               <div style={{ 
                 padding: "16px",
                 borderBottom: "1px solid #eee",
@@ -1465,7 +1391,6 @@ export default function ProductDetails() {
                 ></button>
               </div>
 
-              {/* Scrollable Bank List - Vertical Scroll for Mobile */}
               <div style={{ 
                 overflowY: "auto",
                 padding: "12px",
@@ -1511,7 +1436,6 @@ export default function ProductDetails() {
               </div>
             </div>
 
-            {/* Right Section - Plans */}
             <div style={{ 
               flex: 1,
               display: "flex",
@@ -1519,7 +1443,6 @@ export default function ProductDetails() {
               maxHeight: window.innerWidth < 768 ? "65%" : "100%",
               background: "#f8f9fa"
             }}>
-              {/* Plans Header */}
               <div style={{ 
                 padding: "16px",
                 borderBottom: "1px solid #dee2e6",
@@ -1539,7 +1462,6 @@ export default function ProductDetails() {
                 </button>
               </div>
 
-              {/* Scrollable Content */}
               <div style={{ 
                 overflowY: "auto",
                 padding: "16px",
@@ -1547,7 +1469,6 @@ export default function ProductDetails() {
               }}>
                 {selectedBank ? (
                   <>
-                    {/* Price Input - Full width on mobile */}
                     <div className="mb-4">
                       <label className="form-label fw-semibold" style={{ fontSize: 14 }}>Product Price (৳)</label>
                       <input
@@ -1564,7 +1485,6 @@ export default function ProductDetails() {
                       />
                     </div>
 
-                    {/* Mobile Optimized EMI Cards Grid */}
                     {window.innerWidth < 768 ? (
                       <div>
                         <div className="fw-semibold mb-3" style={{ fontSize: 14 }}>Available EMI Plans:</div>
@@ -1589,7 +1509,6 @@ export default function ProductDetails() {
                                     padding: "12px 8px"
                                   }}
                                 >
-                                  {/* Selected Badge */}
                                   {isSelected && (
                                     <div style={{
                                       position: "absolute",
@@ -1606,13 +1525,11 @@ export default function ProductDetails() {
                                     </div>
                                   )}
 
-                                  {/* Tenure and Charge */}
                                   <div className="d-flex justify-content-between align-items-center mb-2">
                                     <span className="fw-bold" style={{ fontSize: 15 }}>{plan.tenure_months}m</span>
                                     <span className="badge bg-primary" style={{ fontSize: 10 }}>{plan.charge_percent}%</span>
                                   </div>
                                   
-                                  {/* EMI Amount */}
                                   <div className="mb-1">
                                     <small className="text-muted d-block" style={{ fontSize: 11 }}>Monthly EMI</small>
                                     <span className="fw-semibold" style={{ fontSize: 16 }}>
@@ -1620,7 +1537,6 @@ export default function ProductDetails() {
                                     </span>
                                   </div>
                                   
-                                  {/* Total Cost */}
                                   <div className="mt-auto">
                                     <small className="text-muted d-block" style={{ fontSize: 11 }}>Total</small>
                                     <span className="fw-medium" style={{ fontSize: 13 }}>
@@ -1628,7 +1544,6 @@ export default function ProductDetails() {
                                     </span>
                                   </div>
                                   
-                                  {/* Extra Cost (if any) */}
                                   {effectiveCost > 0 && (
                                     <div className="mt-1">
                                       <small className="text-danger" style={{ fontSize: 10 }}>
@@ -1643,7 +1558,6 @@ export default function ProductDetails() {
                         </div>
                       </div>
                     ) : (
-                      /* Desktop Table View */
                       <div>
                         <div className="fw-semibold mb-3">Available EMI Plans:</div>
                         <div className="table-responsive" style={{ 
@@ -1706,7 +1620,6 @@ export default function ProductDetails() {
                       </div>
                     )}
 
-                    {/* Selected Plan Summary */}
                     {selectedPlan && (
                       <div className="mt-3">
                         <div className="alert alert-success mb-0 py-2" style={{
@@ -1739,7 +1652,7 @@ export default function ProductDetails() {
             </div>
           </div>
 
-          <style jsx>{`
+          <style>{`
             .emi-modal-backdrop {
               position: fixed;
               top: 0; left: 0; right: 0; bottom: 0;
@@ -1766,7 +1679,6 @@ export default function ProductDetails() {
               }
             }
 
-            /* Row hover effect - Desktop only */
             @media (min-width: 768px) {
               .emi-plan-row:hover {
                 background-color: #f0f7ff !important;
@@ -1777,7 +1689,6 @@ export default function ProductDetails() {
               }
             }
 
-            /* Mobile Optimizations */
             @media (max-width: 767px) {
               .emi-modal {
                 width: 100% !important;
@@ -1793,28 +1704,23 @@ export default function ProductDetails() {
                 padding: 0 !important;
               }
               
-              /* Enable smooth scrolling */
               .emi-modal [style*="overflow-y"] {
                 -webkit-overflow-scrolling: touch;
               }
               
-              /* Better touch targets */
               .emi-modal button,
               .emi-modal [role="button"] {
                 min-height: 48px;
               }
               
-              /* Bank list specific styles */
               .emi-modal [style*="overflow-y"]:first-of-type {
                 max-height: calc(35vh - 60px);
               }
               
-              /* Card styles */
               .emi-plan-card {
                 -webkit-tap-highlight-color: transparent;
               }
               
-              /* Custom scrollbar for better visibility */
               .emi-modal ::-webkit-scrollbar {
                 width: 4px;
               }
@@ -1833,7 +1739,6 @@ export default function ProductDetails() {
               }
             }
 
-            /* Custom scrollbar */
             .emi-modal ::-webkit-scrollbar {
               width: 6px;
               height: 6px;
@@ -1853,13 +1758,11 @@ export default function ProductDetails() {
               background: #a8a8a8;
             }
 
-            /* Smooth transitions */
             .emi-plan-row,
             .emi-plan-card {
               transition: all 0.2s ease;
             }
 
-            /* Tablet and up */
             @media (min-width: 768px) {
               .emi-modal {
                 min-height: 500px;
@@ -1897,7 +1800,6 @@ export default function ProductDetails() {
           border-color: #F67535 !important;
         }
 
-        /* Hide scrollbar for carousel */
         div::-webkit-scrollbar {
           display: none;
         }
