@@ -151,7 +151,7 @@ export default function Footer() {
                 <div className="col-12 col-md-6 text-md-end">
                 <p className="small text-secondary mb-2">
                   <i className="fas fa-map-marker-alt me-2"></i>
-                  {config?.company_address || "Shop #4A-27D, Level# 4, Block# A, Jamuna Future Park"}
+                  {config?.company_address || config?.company_outlets?.[0]?.address || "Dhaka - 1213"}
                 </p>
 
                 <div className="d-flex justify-content-md-end gap-3" id="footer-social-medias">
