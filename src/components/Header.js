@@ -312,7 +312,6 @@ export default function Header({ initialCategories = [], initialConfig = null })
                 <Link
                   href="/store-location"
                   className={`d-none d-md-flex ext-white text-decoration-none text-light ${styles.nav_link}`}
-                  className={`d-none d-md-flex ext-white text-decoration-none text-light ${styles.nav_link}`}
                 >
                   Store
                 </Link>
@@ -328,7 +327,7 @@ export default function Header({ initialCategories = [], initialConfig = null })
                   href="/offers"
                   className={`d-flex text-decoration-none ${styles.nav_link} ${styles.nav_link_offers}`}
                 >
-                  <i class="fas fa-bullhorn"></i>
+                  <i className="fas fa-bullhorn"></i>
                   &nbsp;Offers
                 </Link>
 
