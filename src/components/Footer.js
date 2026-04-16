@@ -28,15 +28,111 @@ export default function Footer() {
     fetchData();
   }, []);
 
-  // Add loading state while data is being fetched
+  // Show skeleton loader while data is being fetched
   if (!config) {
     return (
       <footer className="bg-black text-light pt-5 mt-5">
-        <div className="container text-center">
-          <div className="spinner-border text-light" role="status">
-            <span className="visually-hidden">Loading...</span>
+        <div className="container">
+          {/* Top Section Skeleton */}
+          <div className="row g-4">
+            {/* Brand / Logo Skeleton */}
+            <div className="col-12 col-md-6 col-lg-3">
+              <div className="mb-3">
+                <div className="skeleton-box" style={{ width: "140px", height: "40px" }}></div>
+              </div>
+              <div className="skeleton-box" style={{ width: "200px", height: "28px", marginBottom: "16px" }}></div>
+              <div className="skeleton-box" style={{ width: "100%", height: "60px" }}></div>
+            </div>
+
+            {/* Quick Links Skeleton */}
+            <div className="col-6 col-md-6 col-lg-3">
+              <div className="skeleton-box" style={{ width: "120px", height: "24px", marginBottom: "16px" }}></div>
+              <div className="skeleton-box" style={{ width: "100px", height: "20px", marginBottom: "12px" }}></div>
+              <div className="skeleton-box" style={{ width: "80px", height: "20px", marginBottom: "12px" }}></div>
+              <div className="skeleton-box" style={{ width: "140px", height: "20px", marginBottom: "12px" }}></div>
+              <div className="skeleton-box" style={{ width: "130px", height: "20px", marginBottom: "12px" }}></div>
+              <div className="skeleton-box" style={{ width: "110px", height: "20px", marginBottom: "12px" }}></div>
+              <div className="skeleton-box" style={{ width: "120px", height: "20px", marginBottom: "12px" }}></div>
+              <div className="skeleton-box" style={{ width: "100px", height: "20px" }}></div>
+            </div>
+
+            {/* Other Skeleton */}
+            <div className="col-6 col-md-6 col-lg-3">
+              <div className="skeleton-box" style={{ width: "80px", height: "24px", marginBottom: "16px" }}></div>
+              <div className="skeleton-box" style={{ width: "120px", height: "20px", marginBottom: "12px" }}></div>
+              <div className="skeleton-box" style={{ width: "100px", height: "20px", marginBottom: "12px" }}></div>
+              <div className="skeleton-box" style={{ width: "140px", height: "20px", marginBottom: "12px" }}></div>
+            </div>
+
+            {/* Location Skeleton */}
+            <div className="col-12 col-md-6 col-lg-3">
+              <div className="skeleton-box" style={{ width: "100px", height: "24px", marginBottom: "16px" }}></div>
+              <div className="skeleton-box" style={{ width: "100%", height: "60px", marginBottom: "16px" }}></div>
+              <div className="skeleton-box" style={{ width: "90%", height: "50px", marginBottom: "12px" }}></div>
+              <div className="skeleton-box" style={{ width: "90%", height: "50px" }}></div>
+            </div>
+          </div>
+
+          {/* Middle Section Skeleton */}
+          <hr className="border-secondary my-4" />
+          <div className="row g-4">
+            <div className="skeleton-box" style={{ width: "100%", height: "40px" }}></div>
+          </div>
+          <hr className="border-secondary my-4" />
+
+          {/* Contact Section Skeleton */}
+          <div className="row g-4 align-items-center">
+            <div className="col-12 col-md-6">
+              <div className="skeleton-box" style={{ width: "180px", height: "24px", marginBottom: "12px" }}></div>
+              <div className="skeleton-box" style={{ width: "200px", height: "20px", marginBottom: "8px" }}></div>
+              <div className="skeleton-box" style={{ width: "220px", height: "20px", marginBottom: "8px" }}></div>
+              <div className="skeleton-box" style={{ width: "150px", height: "20px" }}></div>
+            </div>
+            <div className="col-12 col-md-6 text-md-end">
+              <div className="skeleton-box" style={{ width: "250px", height: "20px", marginBottom: "12px", marginLeft: "auto" }}></div>
+              <div className="skeleton-box" style={{ width: "200px", height: "24px", marginLeft: "auto" }}></div>
+            </div>
+          </div>
+
+          {/* Bottom Skeleton */}
+          <hr className="border-secondary my-4" />
+        </div>
+        
+        <div className="container-fluid bg-light py-2">
+          <div className="text-center">
+            <div className="skeleton-box d-inline-block" style={{ width: "300px", height: "30px" }}></div>
           </div>
         </div>
+        
+        <div className="container-fluid bg-black py-3">
+          <div className="text-center">
+            <div className="skeleton-box d-inline-block" style={{ width: "250px", height: "16px" }}></div>
+          </div>
+        </div>
+
+        {/* Add skeleton CSS styles */}
+        <style>{`
+          .skeleton-box {
+            background: linear-gradient(
+              90deg,
+              #2a2a2a 25%,
+              #3a3a3a 50%,
+              #2a2a2a 75%
+            );
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 4px;
+          }
+          
+          @keyframes shimmer {
+            0% {
+              background-position: 200% 0;
+            }
+            100% {
+              background-position: -200% 0;
+            }
+          }
+        `}</style>
       </footer>
     );
   }
@@ -53,8 +149,8 @@ export default function Footer() {
           {/* Brand / Logo */}
           <div className="col-12 col-md-6 col-lg-3">
             {/* --- Use company logo and name from config --- */}
-            {config?.company_logo?.path ? (
-              <div className="mb-3">
+            <div className="mb-3">
+              {config?.company_logo?.path && (
                 <img
                   src={config.company_logo.path}
                   alt={config?.company_name || "Logo"}
@@ -62,12 +158,11 @@ export default function Footer() {
                   height={40}
                   style={{ objectFit: "contain", padding: 4 }}
                 />
-              </div>
-            ) : (
-              <h4 className="fw-bold mb-3">
-                {config?.company_name || "Snapcart"}
-              </h4>
-            )}
+              )}
+            </div>
+            <h4 className="fw-bold mb-3">
+              {config?.company_name || "Snapcart"}
+            </h4>
             <p className="text-secondary small">
               Your trusted online shopping destination for quality products
               and reliable service.
