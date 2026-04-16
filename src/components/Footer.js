@@ -3,26 +3,43 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { getGlobalConfig } from "@/lib/api/global.service";
-import { getBusinessPages } from "@/lib/api/global.service";
-import { useEffect, useState, useRef } from "react";
+import { getGlobalConfig, getBusinessPages } from "@/lib/api/global.service";
+import { useEffect, useState } from "react";
 
 export default function Footer() {
-  const { data: config } = getGlobalConfig();
+  const [config, setConfig] = useState(null);
   const [businessPages, setBusinessPages] = useState([]);
 
   useEffect(() => {
-    async function fetchBusinessPages() {
+    async function fetchData() {
       try {
-        const pages = await getBusinessPages();
-        setBusinessPages(pages);
+        // Fetch both in parallel
+        const [configData, pagesData] = await Promise.all([
+          getGlobalConfig(),
+          getBusinessPages()
+        ]);
+        setConfig(configData);
+        setBusinessPages(pagesData);
       } catch (error) {
-        console.error("Error fetching business pages:", error);
+        console.error("Error fetching footer data:", error);
       }
     }
 
-    fetchBusinessPages();
+    fetchData();
   }, []);
+
+  // Add loading state while data is being fetched
+  if (!config) {
+    return (
+      <footer className="bg-black text-light pt-5 mt-5">
+        <div className="container text-center">
+          <div className="spinner-border text-light" role="status">
+            <span className="visually-hidden">Loading...</span>
+          </div>
+        </div>
+      </footer>
+    );
+  }
 
   const socialMedias = Array.isArray(config?.social_media)
     ? config.social_media.filter((s) => s.active_status === 1)
@@ -36,8 +53,8 @@ export default function Footer() {
           {/* Brand / Logo */}
           <div className="col-12 col-md-6 col-lg-3">
             {/* --- Use company logo and name from config --- */}
-            <div className="mb-3">
-              {config?.company_logo?.path && (
+            {config?.company_logo?.path ? (
+              <div className="mb-3">
                 <img
                   src={config.company_logo.path}
                   alt={config?.company_name || "Logo"}
@@ -45,11 +62,12 @@ export default function Footer() {
                   height={40}
                   style={{ objectFit: "contain", padding: 4 }}
                 />
-              )}
-            </div>
-            <h4 className="fw-bold mb-3">
-              {config?.company_name || "Snapcart"}
-            </h4>
+              </div>
+            ) : (
+              <h4 className="fw-bold mb-3">
+                {config?.company_name || "Snapcart"}
+              </h4>
+            )}
             <p className="text-secondary small">
               Your trusted online shopping destination for quality products
               and reliable service.
@@ -148,42 +166,42 @@ export default function Footer() {
           </div>
 
           {/* Address + Social */}
-                <div className="col-12 col-md-6 text-md-end">
-                <p className="small text-secondary mb-2">
-                  <i className="fas fa-map-marker-alt me-2"></i>
-                  {config?.company_address || config?.company_outlets?.[0]?.address || "Dhaka - 1213"}
-                </p>
+          <div className="col-12 col-md-6 text-md-end">
+            <p className="small text-secondary mb-2">
+              <i className="fas fa-map-marker-alt me-2"></i>
+              {config?.company_address || config?.company_outlets?.[0]?.address || "Dhaka - 1213"}
+            </p>
 
-                <div className="d-flex justify-content-md-end gap-3" id="footer-social-medias">
-                  {socialMedias.map((s) => {
-                  // Convert any 'fa fa-' to 'fab fa-' in the icon class
-                  let iconClass = s.icon || "fa-globe";
-                  iconClass = iconClass.replace(/^fa fa-/, "fab fa-");
-                  return (
-                    <a
+            <div className="d-flex justify-content-md-end gap-3" id="footer-social-medias">
+              {socialMedias.map((s) => {
+                // Convert any 'fa fa-' to 'fab fa-' in the icon class
+                let iconClass = s.icon || "fa-globe";
+                iconClass = iconClass.replace(/^fa fa-/, "fab fa-");
+                return (
+                  <a
                     key={s.id}
                     href={s.link || "#"}
                     className="text-light"
                     target="_blank"
                     rel="noopener noreferrer"
                     title={s.name}
-                    >
+                  >
                     <i className={iconClass}></i>
-                    </a>
-                  );
-                  })}
-                </div>
-                </div>
-              </div>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        </div>
 
-              {/* Bottom */}
+        {/* Bottom */}
         <hr className="border-secondary my-4" />
       </div>
       <div className="container-fluid bg-light py-2">
         <div className="text-center">
           <div className="text-secondary">
             <Link href="https://snaptec.ltd/portfolio/snapcart" className="text-light text-decoration-none" target="_blank" rel="noopener noreferrer">
-            <img src="/images/snapcart.png" alt="Snaptec Logo" style={{ marginBottom: "-2px", height: "20px" }} />
+              <img src="/images/snapcart.png" alt="Snaptec Logo" style={{ marginBottom: "-2px", height: "20px" }} />
             </Link>&nbsp;
             developed by
             <Link href="https://snaptec.ltd" className="text-light text-decoration-none" target="_blank" rel="noopener noreferrer">
