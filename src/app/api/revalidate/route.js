@@ -1,33 +1,84 @@
 // src/app/api/revalidate/route.js
 import { revalidateTag } from 'next/cache';
 import { NextResponse } from 'next/server';
-import { revalidateCustomTag, getCustomCacheStats } from '@/lib/api/global.service';
 
-// Helper function to create CORS headers
-const corsHeaders = {
-  'Access-Control-Allow-Origin': 'https://admin.snapkart.com.bd', // Your Laravel domain
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Allow-Credentials': 'true',
+// Helper function to create CORS headers (dynamic origin)
+const getCorsHeaders = (request) => {
+  const allowedOrigins = [
+    'http://localhost',
+    'http://localhost:3000',
+    'https://snapkart.com.bd',
+    'https://admin.snapkart.com.bd',
+    process.env.NEXT_PUBLIC_API_BASE_URL,
+  ].filter(Boolean);
+  
+  const origin = request.headers.get('origin') || '';
+  const isAllowed = allowedOrigins.some(allowed => origin.includes(allowed) || allowed === origin);
+  
+  return {
+    'Access-Control-Allow-Origin': isAllowed ? origin : 'https://snapkart.com.bd',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Credentials': 'true',
+    'Access-Control-Max-Age': '86400',
+  };
 };
 
+// Simple in-memory cache for shared server/VPS (fallback)
+const memoryCache = new Map();
+const CACHE_DURATION = 3600 * 1000; // 1 hour
+const tagToKeys = new Map();
+
+// Helper functions for memory cache (for non-Vercel environments)
+function clearMemoryCacheByTag(tag) {
+  const keys = tagToKeys.get(tag);
+  let clearedCount = 0;
+  
+  if (keys) {
+    for (const key of keys) {
+      memoryCache.delete(key);
+      clearedCount++;
+    }
+    tagToKeys.delete(tag);
+  }
+  return clearedCount;
+}
+
+function getMemoryCacheStats() {
+  return {
+    totalEntries: memoryCache.size,
+    tags: Array.from(tagToKeys.keys()).map(tag => ({
+      tag,
+      count: tagToKeys.get(tag).size
+    }))
+  };
+}
+
+// Detect environment
+const isVercel = process.env.VERCEL === '1';
+const isProduction = process.env.NODE_ENV === 'production';
+
 // Handle OPTIONS request for CORS preflight
-export async function OPTIONS() {
+export async function OPTIONS(request) {
+  const corsHeaders = getCorsHeaders(request);
   return new NextResponse(null, {
     status: 204,
     headers: corsHeaders,
   });
 }
 
+// Main POST handler for revalidation
 export async function POST(request) {
+  const corsHeaders = getCorsHeaders(request);
+  
   try {
     const { searchParams } = new URL(request.url);
     let tag = searchParams.get('tag');
 
-    // ✅ ADD THIS BLOCK HERE
+    // Check request body for tag
     if (!tag) {
       const contentType = request.headers.get('content-type') || '';
-
+      
       if (contentType.includes('application/json')) {
         const body = await request.json().catch(() => ({}));
         tag = body?.tag;
@@ -36,130 +87,198 @@ export async function POST(request) {
         tag = formData.get('tag');
       }
     }
-
-    // Also check body for tag parameter
-    if (!tag) {
-      const body = await request.json().catch(() => ({}));
-      tag = body.tag;
-    }
     
     if (!tag) {
       return NextResponse.json(
-        { error: 'Tag parameter is required' },
+        { 
+          error: 'Tag parameter is required',
+          message: 'Please provide tag in query string or request body',
+          example: '?tag=nav-categories or {"tag": "nav-categories"}'
+        },
         { status: 400, headers: corsHeaders }
       );
     }
     
-    tag = tag.toLowerCase();
+    // Support multiple tags (comma separated)
+    const tags = tag.split(',').map(t => t.trim().toLowerCase());
     
-    console.log(`[REVALIDATION START] Clearing cache for tag: ${tag}`);
+    console.log(`[REVALIDATION START] Environment: ${isVercel ? 'Vercel' : 'VPS/Shared'}`);
+    console.log(`[REVALIDATION START] Clearing cache for tags: ${tags.join(', ')}`);
     
-    // 1. Clear custom cache
-    const customResult = revalidateCustomTag(tag);
+    const results = [];
     
-    // 2. Clear Next.js cache
-    try {
-      revalidateTag(tag);
-    } catch (error) {
-      console.log(`[Next.js Cache] Error: ${error.message}`);
+    for (const singleTag of tags) {
+      let clearedEntries = 0;
+      
+      // 1. Clear Next.js built-in cache (works on Vercel and VPS)
+      try {
+        revalidateTag(singleTag);
+        console.log(`[Next.js Cache] Revalidated tag: ${singleTag}`);
+      } catch (error) {
+        console.log(`[Next.js Cache] Error for ${singleTag}: ${error.message}`);
+      }
+      
+      // 2. Clear memory cache (fallback for non-Vercel environments)
+      if (!isVercel) {
+        clearedEntries = clearMemoryCacheByTag(singleTag);
+        console.log(`[Memory Cache] Cleared ${clearedEntries} entries for tag: ${singleTag}`);
+      }
+      
+      // 3. Broadcast to all connected clients (for auto-update)
+      if (typeof global !== 'undefined' && global.__revalidationCallbacks) {
+        const callbacks = global.__revalidationCallbacks.get(singleTag) || [];
+        callbacks.forEach(cb => cb({ tag: singleTag, timestamp: Date.now() }));
+      }
+      
+      results.push({
+        tag: singleTag,
+        clearedEntries: clearedEntries,
+        success: true
+      });
     }
     
-    // 3. Broadcast to all connected clients (for auto-update)
-    if (typeof process !== 'undefined' && global.__revalidationCallbacks) {
-      const callbacks = global.__revalidationCallbacks.get(tag) || [];
-      callbacks.forEach(cb => cb({ tag, timestamp: Date.now() }));
+    // Get cache stats
+    let stats;
+    if (!isVercel) {
+      stats = getMemoryCacheStats();
+    } else {
+      stats = {
+        environment: 'vercel',
+        message: 'Using Next.js built-in cache (unstable_cache)',
+        note: 'Cache stats not exposed in Vercel serverless environment'
+      };
     }
-    
-    const stats = getCustomCacheStats();
 
     return NextResponse.json({
       success: true,
-      message: `Cache cleared for tag: ${tag}`,
+      message: tags.length === 1 
+        ? `Cache cleared for tag: ${tags[0]}`
+        : `Cache cleared for ${tags.length} tags: ${tags.join(', ')}`,
       revalidated: true,
       now: Date.now(),
-      tag: tag,
-      customCacheStats: stats,
-      clearedEntries: customResult.cleared
+      tags: tags,
+      results: results,
+      environment: isVercel ? 'vercel' : 'vps-shared',
+      cacheStats: stats,
     }, { headers: corsHeaders });
     
   } catch (error) {
     console.error('Revalidation error:', error);
     return NextResponse.json(
-      { error: 'Failed to revalidate', details: error.message },
+      { 
+        error: 'Failed to revalidate', 
+        details: error.message,
+        stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+      },
       { status: 500, headers: corsHeaders }
     );
   }
 }
 
-// SSE (Server-Sent Events) endpoint for real-time updates
+// GET handler for checking cache stats and simple revalidation
 export async function GET(request) {
+  const corsHeaders = getCorsHeaders(request);
   const { searchParams } = new URL(request.url);
   const action = searchParams.get('action');
-  
-  if (action === 'subscribe') {
-    // Setup SSE for real-time updates
-    const encoder = new TextEncoder();
-    const stream = new ReadableStream({
-      start(controller) {
-        // Store callback for this connection
-        if (!global.__revalidationCallbacks) {
-          global.__revalidationCallbacks = new Map();
-        }
-        
-        const sendUpdate = (data) => {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
-        };
-        
-        // Store the callback
-        const tag = searchParams.get('tag');
-        if (tag) {
-          if (!global.__revalidationCallbacks.has(tag)) {
-            global.__revalidationCallbacks.set(tag, new Set());
-          }
-          global.__revalidationCallbacks.get(tag).add(sendUpdate);
-        }
-        
-        // Keep connection alive
-        const heartbeat = setInterval(() => {
-          controller.enqueue(encoder.encode(': heartbeat\n\n'));
-        }, 30000);
-        
-        // Cleanup on close
-        request.signal.addEventListener('abort', () => {
-          clearInterval(heartbeat);
-          if (tag && global.__revalidationCallbacks) {
-            global.__revalidationCallbacks.get(tag)?.delete(sendUpdate);
-          }
-        });
-      }
-    });
-    
-    return new Response(stream, {
-      headers: {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        'Connection': 'keep-alive',
-        'Access-Control-Allow-Origin': 'https://admin.snapkart.com.bd',
-      },
-    });
-  }
-  
   const tag = searchParams.get('tag');
+  
+  // Health check endpoint
+  if (action === 'health') {
+    return NextResponse.json({
+      status: 'ok',
+      timestamp: Date.now(),
+      environment: isVercel ? 'vercel' : 'vps-shared',
+      uptime: process.uptime(),
+      nodeVersion: process.version,
+    }, { headers: corsHeaders });
+  }
+  
+  // Cache stats endpoint
   if (action === 'stats') {
-    const stats = getCustomCacheStats();
-    return NextResponse.json(stats, { headers: corsHeaders });
+    let stats;
+    if (!isVercel) {
+      stats = getMemoryCacheStats();
+    } else {
+      stats = {
+        environment: 'vercel',
+        message: 'Using Next.js built-in cache',
+        note: 'Detailed cache stats are not available in Vercel serverless environment',
+        recommendation: 'Use revalidateTag() for manual cache invalidation'
+      };
+    }
+    
+    return NextResponse.json({
+      ...stats,
+      timestamp: Date.now(),
+      environment: isVercel ? 'vercel' : 'vps-shared',
+    }, { headers: corsHeaders });
   }
   
-  if (!tag) {
-    return NextResponse.json({ error: 'Tag parameter required' }, { status: 400, headers: corsHeaders });
+  // List available tags endpoint
+  if (action === 'tags') {
+    const knownTags = [
+      'nav-categories',
+      'global-config',
+      'main-banners',
+      'company-liabilities',
+      'featured-products',
+      'deal-of-the-day',
+      'new-arrival-products',
+      'brands',
+      'bottom-text-cards',
+      'products',
+    ];
+    
+    let activeTags = knownTags;
+    if (!isVercel) {
+      const stats = getMemoryCacheStats();
+      activeTags = stats.tags.map(t => t.tag);
+    }
+    
+    return NextResponse.json({
+      knownTags: knownTags,
+      activeTags: activeTags,
+      totalKnown: knownTags.length,
+      totalActive: activeTags.length,
+      environment: isVercel ? 'vercel' : 'vps-shared',
+    }, { headers: corsHeaders });
   }
   
-  const result = revalidateCustomTag(tag);
+  // Simple revalidation by tag (GET method)
+  if (tag) {
+    const tags = tag.split(',').map(t => t.trim().toLowerCase());
+    
+    for (const singleTag of tags) {
+      try {
+        revalidateTag(singleTag);
+        if (!isVercel) {
+          clearMemoryCacheByTag(singleTag);
+        }
+      } catch (error) {
+        console.error(`Failed to revalidate ${singleTag}:`, error);
+      }
+    }
+    
+    return NextResponse.json({
+      success: true,
+      message: `Revalidated ${tags.join(', ')}`,
+      revalidated: true,
+      tags: tags,
+      timestamp: Date.now(),
+    }, { headers: corsHeaders });
+  }
   
+  // Default response
   return NextResponse.json({
-    success: true,
-    message: `Revalidated ${tag}`,
-    revalidated: true,
-    clearedEntries: result.cleared
+    message: 'Revalidation API endpoint',
+    usage: {
+      post: 'POST /api/revalidate?tag=nav-categories',
+      get: 'GET /api/revalidate?tag=nav-categories',
+      stats: 'GET /api/revalidate?action=stats',
+      health: 'GET /api/revalidate?action=health',
+      tags: 'GET /api/revalidate?action=tags',
+    },
+    example: '/api/revalidate?tag=nav-categories,global-config',
+    environment: isVercel ? 'vercel' : 'vps-shared',
   }, { headers: corsHeaders });
 }

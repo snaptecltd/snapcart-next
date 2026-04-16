@@ -1,48 +1,8 @@
+// src/lib/api/global.service.js
 import { api } from "./client";
 import { ENDPOINTS } from "./endpoints";
+import { universalCache, revalidateUniversalCache } from "../cache/universal-cache";
 
-// Global cache storage (using globalThis for persistence across requests)
-if (!globalThis.__customCache) {
-  globalThis.__customCache = new Map();
-}
-if (!globalThis.__tagToKeys) {
-  globalThis.__tagToKeys = new Map();
-}
-
-const cache = globalThis.__customCache;
-const tagToKeys = globalThis.__tagToKeys;
-const CACHE_DURATION = 3600 * 1000; // 1 hour
-
-async function withCache(key, fetchFn, tags = []) {
-  const now = Date.now();
-  const cached = cache.get(key);
-  
-  // Return cached data if valid
-  if (cached && (now - cached.timestamp) < CACHE_DURATION) {
-    return cached.data;
-  }
-  
-  // Fetch fresh data
-  // console.log(`[Cache MISS] ${key}`);
-  const data = await fetchFn();
-  
-  // Store in cache
-  cache.set(key, {
-    data,
-    timestamp: now,
-    tags,
-  });
-  
-  // Track this cache key under tags
-  for (const tag of tags) {
-    if (!tagToKeys.has(tag)) {
-      tagToKeys.set(tag, new Set());
-    }
-    tagToKeys.get(tag).add(key);
-  }
-  
-  return data;
-}
 
 // Export revalidation function
 export function revalidateCustomTag(tag) {
@@ -80,41 +40,52 @@ export async function getGuestId() {
   return res.data;
 }
 
-// ISR enabled functions
-export async function getNavCategories() {
-  return withCache(
+// ISR enabled functions using universal cache
+export async function getNavCategories(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('nav-categories');
+  }
+  
+  return universalCache(
     'nav-categories',
     async () => {
       const res = await api.get(ENDPOINTS.NAV_CATEGORIES);
       return res.data;
     },
-    ['nav-categories']
+    ['nav-categories'],
+    3600
   );
 }
 
-export async function getGlobalConfig() {
-  return withCache(
+export async function getGlobalConfig(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('global-config');
+  }
+  
+  return universalCache(
     'global-config',
     async () => {
       const res = await api.get(ENDPOINTS.CONFIG);
       return res.data;
     },
-    ['global-config']
+    ['global-config'],
+    3600
   );
 }
 
 export async function getMainBanners(forceRefresh = false) {
   if (forceRefresh) {
-    revalidateCustomTag('main-banners');
+    await revalidateUniversalCache('main-banners');
   }
   
-  return withCache(
+  return universalCache(
     'main-banners',
     async () => {
       const res = await api.get(ENDPOINTS.GET_MAIN_BANNERS);
       return res.data;
     },
-    ['main-banners']
+    ['main-banners'],
+    3600
   );
 }
 
@@ -123,32 +94,34 @@ export async function getMainBanners(forceRefresh = false) {
 ========================= */
 export async function getCompanyLiabilities(forceRefresh = false) {
   if (forceRefresh) {
-    revalidateCustomTag('company-liabilities');
+    await revalidateUniversalCache('company-liabilities');
   }
   
-  return withCache(
+  return universalCache(
     'company-liabilities',
     async () => {
       const res = await api.get(ENDPOINTS.COMPANY_LIABILITIES);
       return res.data;
     },
-    ['company-liabilities']
+    ['company-liabilities'],
+    3600
   );
 }
 
 // Keep only ISR for featured products
 export async function getFeaturedProducts(forceRefresh = false) {
   if (forceRefresh) {
-    revalidateCustomTag('featured-products');
+    await revalidateUniversalCache('featured-products');
   }
   
-  return withCache(
+  return universalCache(
     'featured-products',
     async () => {
       const res = await api.get(ENDPOINTS.PRODUCTS_FEATURED);
       return res.data;
     },
-    ['featured-products']
+    ['featured-products'],
+    3600
   );
 }
 
@@ -166,32 +139,34 @@ export async function getTopRatedProducts() {
 // ISR enabled function for Deal of the Day
 export async function getDealOfTheDay(forceRefresh = false) {
   if (forceRefresh) {
-    revalidateCustomTag('deal-of-the-day');
+    await revalidateUniversalCache('deal-of-the-day');
   }
   
-  return withCache(
+  return universalCache(
     'deal-of-the-day',
     async () => {
       const res = await api.get(ENDPOINTS.DEAL_OF_THE_DAY);
       return res.data;
     },
-    ['deal-of-the-day']
+    ['deal-of-the-day'],
+    3600
   );
 }
 
 // ISR enabled function for New Arrival Products
 export async function getNewArrivalProducts(forceRefresh = false) {
   if (forceRefresh) {
-    revalidateCustomTag('new-arrival-products');
+    await revalidateUniversalCache('new-arrival-products');
   }
   
-  return withCache(
+  return universalCache(
     'new-arrival-products',
     async () => {
       const res = await api.get(ENDPOINTS.PRODUCTS_NEW_ARRIVALS);
       return res.data;
     },
-    ['new-arrival-products']
+    ['new-arrival-products'],
+    3600
   );
 }
 
@@ -213,32 +188,34 @@ export async function getHomeBlockBanner() {
 // ISR enabled function for Brands
 export async function getBrands(forceRefresh = false) {
   if (forceRefresh) {
-    revalidateCustomTag('brands');
+    await revalidateUniversalCache('brands');
   }
   
-  return withCache(
+  return universalCache(
     'brands',
     async () => {
       const res = await api.get(ENDPOINTS.BRANDS);
       return res.data;
     },
-    ['brands']
+    ['brands'],
+    3600
   );
 }
 
 // ISR enabled function for Bottom Text Cards
 export async function getBottomTextCards(forceRefresh = false) {
   if (forceRefresh) {
-    revalidateCustomTag('bottom-text-cards');
+    await revalidateUniversalCache('bottom-text-cards');
   }
   
-  return withCache(
+  return universalCache(
     'bottom-text-cards',
     async () => {
       const res = await api.get(ENDPOINTS.BOTTOM_TEXT_CARDS);
       return res.data;
     },
-    ['bottom-text-cards']
+    ['bottom-text-cards'],
+    3600
   );
 }
 
@@ -295,27 +272,36 @@ export async function getSearchedProducts(query) {
 
 // Get filtered products with ISR caching
 export async function getFilteredProducts(filters, forceRefresh = false) {
-  // Create a cache key based on filters
-  const cacheKey = `filtered-products-${JSON.stringify(filters)}`;
+  // Create a deterministic cache key based on filters
+  const sortFilters = (obj) => {
+    if (!obj || typeof obj !== 'object') return obj;
+    const sorted = {};
+    Object.keys(obj).sort().forEach(key => {
+      sorted[key] = sortFilters(obj[key]);
+    });
+    return sorted;
+  };
+  
+  const sortedFilters = sortFilters(filters);
+  const cacheKey = `filtered-products-${JSON.stringify(sortedFilters)}`;
   
   if (forceRefresh) {
-    revalidateCustomTag(cacheKey);
-    revalidateCustomTag('products');
+    await revalidateUniversalCache(cacheKey);
+    await revalidateUniversalCache('filtered-products');
   }
   
-  return withCache(
+  return universalCache(
     cacheKey,
     async () => {
+      console.log(`[API Call] Fetching filtered products with filters:`, filters);
       const res = await api.get(ENDPOINTS.PRODUCT_FILTER, {
         params: filters,
+        timeout: 15000,
       });
       return res.data;
     },
-    [cacheKey, 'products', 'filtered-products'],
-    { 
-      revalidate: 3600, // Revalidate every hour
-      logEnabled: process.env.NODE_ENV === 'development'
-    }
+    [cacheKey, 'filtered-products', 'products'],
+    3600
   );
 }
 
@@ -331,19 +317,18 @@ export async function getProductDetails(slug, forceRefresh = false) {
   const cacheKey = `product-${slug}`;
   
   if (forceRefresh) {
-    revalidateCustomTag(cacheKey);
-    revalidateCustomTag('products'); // Bulk revalidation for all products
+    await revalidateUniversalCache(cacheKey);
+    await revalidateUniversalCache('products');
   }
   
-  return withCache(
+  return universalCache(
     cacheKey,
     async () => {
-      const res = await api.get(`${ENDPOINTS.PRODUCT_DETAILS}/${slug}`, {
-        timeout: 15000,
-      });
+      const res = await api.get(`${ENDPOINTS.PRODUCT_DETAILS}/${slug}`);
       return res.data;
     },
-    [cacheKey, 'products', `product-${slug}`]
+    [cacheKey, 'products'],
+    3600
   );
 }
 
