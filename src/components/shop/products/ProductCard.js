@@ -303,7 +303,7 @@ export default function ProductCard({ p }) {
 
           {saveText && (
             <span
-              className="badge rounded-pill text-success px-3 py-2"
+              className="badge rounded-pill text-success px-1 py-2"
               style={{ background: "#DCFCE7" }}
             >
               {saveText}
