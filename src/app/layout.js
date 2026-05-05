@@ -14,6 +14,7 @@ import FaviconUpdater from "../components/FaviconUpdater";
 import GuestInit from "./GuestInit";
 import MarketingScripts from "@/components/MarketingScripts";
 import { getSeoMetadata } from "@/lib/api/seo.service";
+import TopLoader from "@/components/TopLoader";
 
 // ✅ Next.js optimized font loading
 const inter = Inter({
@@ -48,6 +49,7 @@ export default function RootLayout({ children }) {
         /> */}
       </head>
       <body  className={inter.className}>
+        <TopLoader />
         <MarketingScripts />
         <BootstrapClient />
         {/* <GlobalConfigProvider> */}
