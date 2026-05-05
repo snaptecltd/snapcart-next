@@ -10,10 +10,10 @@ import RevalidationTrigger from "@/components/RevalidationTrigger";
 
 import HeaderWrapper from "@/components/HeaderWrapper"; // Import the wrapper
 import Footer from "../components/Footer";
-import Script from "next/script";
-import { GlobalConfigProvider } from "@/context/GlobalConfigContext";
 import FaviconUpdater from "../components/FaviconUpdater";
 import GuestInit from "./GuestInit";
+import MarketingScripts from "@/components/MarketingScripts";
+import { getSeoMetadata } from "@/lib/api/seo.service";
 
 // ✅ Next.js optimized font loading
 const inter = Inter({
@@ -23,6 +23,16 @@ const inter = Inter({
   preload: true,
   fallback: ['system-ui', 'Arial', 'sans-serif'],
 });
+
+export async function generateMetadata() {
+  return getSeoMetadata(
+    { type: "page", page: "default" },
+    {
+      title: "Snapcart",
+      description: "Welcome to Snapcart, your one-stop shop for all your needs.",
+    }
+  );
+}
 
 export default function RootLayout({ children }) {
   return (
@@ -38,6 +48,7 @@ export default function RootLayout({ children }) {
         /> */}
       </head>
       <body  className={inter.className}>
+        <MarketingScripts />
         <BootstrapClient />
         {/* <GlobalConfigProvider> */}
           <FaviconUpdater />

@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactCompiler: true,
+  distDir: process.env.NEXT_DIST_DIR || '.next',
 
   // Important: Add output standalone for better production deployment
   output: 'standalone',
