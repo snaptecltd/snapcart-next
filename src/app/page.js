@@ -10,6 +10,7 @@ import BottomTextCard from './home/partials/BottomTextCardWrapper';
 import FeaturedDeals from './home/partials/FeaturedDeals';
 
 import { getGlobalConfig } from '@/lib/api/global.service';
+import { getSeoMetadata } from '@/lib/api/seo.service';
 
 export async function generateMetadata() {
   let company = 'Snapcart';
@@ -22,10 +23,13 @@ export async function generateMetadata() {
     // Continue with default company name
   }
 
-  return {
-    title: `Home - ${company}`,
-    description: `Welcome to ${company}, your one-stop shop for all your needs. Discover our featured products, latest arrivals, and exclusive deals.`,
-  };
+  return getSeoMetadata(
+    { type: "page", page: "default" },
+    {
+      title: `Home - ${company}`,
+      description: `Welcome to ${company}, your one-stop shop for all your needs. Discover our featured products, latest arrivals, and exclusive deals.`,
+    }
+  );
 }
 
 export default function HomePage() {

@@ -1,6 +1,7 @@
 // app/[...slug]/page.js
 import CategoryPageContent from "./CategoryPageContent";
 import { getFilteredProducts } from "@/lib/api/global.service";
+import { getSeoMetadata } from "@/lib/api/seo.service";
 import { notFound } from 'next/navigation';
 
 // ISR configuration
@@ -12,6 +13,7 @@ export const dynamicParams = true;
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const categorySlug = slug?.[0] || '';
+  const seoSlug = slug?.[slug.length - 1] || categorySlug;
   
   try {
     const result = await getFilteredProducts({
@@ -22,16 +24,23 @@ export async function generateMetadata({ params }) {
     const category = result?.category || null;
     
     if (category) {
-      return {
+      return getSeoMetadata({
+        type: "category",
+        slug: seoSlug,
+        id: category.id,
+      }, {
         title: `${category.name} | Products`,
         description: `Shop ${category.name} products at best prices`,
-      };
+      });
     }
     
-    return {
+    return getSeoMetadata({
+      type: "category",
+      slug: seoSlug,
+    }, {
       title: 'Products',
       description: 'Shop our collection of products',
-    };
+    });
   } catch (error) {
     return {
       title: 'Products',
@@ -77,25 +86,27 @@ export default async function CategoryPage({ params, searchParams }) {
     })(),
     ...levels,
   };
+
+  let initialData;
   
   try {
     // Prefetch initial product data with ISR
-    const initialData = await getFilteredProducts(initialFilters);
-    
-    if (!initialData) {
-      notFound();
-    }
-    
-    // Direct render - no Suspense wrapper
-    return (
-      <CategoryPageContent 
-        initialData={initialData}
-        initialFilters={initialFilters}
-        levels={levels}
-      />
-    );
+    initialData = await getFilteredProducts(initialFilters);
   } catch (error) {
     console.error('Category page error:', error);
     notFound();
   }
+
+  if (!initialData) {
+    notFound();
+  }
+
+  // Direct render - no Suspense wrapper
+  return (
+    <CategoryPageContent 
+      initialData={initialData}
+      initialFilters={initialFilters}
+      levels={levels}
+    />
+  );
 }

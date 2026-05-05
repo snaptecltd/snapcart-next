@@ -1,6 +1,7 @@
 // app/product/[slug]/page.js
 import ProductDetails from "./ProductDetails";
 import { getProductDetails, getGlobalConfig } from "@/lib/api/global.service";
+import { getSeoMetadata } from "@/lib/api/seo.service";
 import { notFound } from 'next/navigation';
 
 // ISR configuration - Next.js 15+
@@ -20,7 +21,11 @@ export async function generateMetadata({ params }) {
     const image = product.thumbnail_full_url?.path ||
       product.images_full_url?.[0]?.path;
 
-    return {
+    return getSeoMetadata({
+      type: "product",
+      slug,
+      id: product.id,
+    }, {
       title: `${product.name} | ${company}`,
       description: product.short_details?.replace(/<[^>]+>/g, "").slice(0, 160),
       openGraph: {
@@ -32,7 +37,7 @@ export async function generateMetadata({ params }) {
       twitter: {
         card: "summary_large_image",
       },
-    };
+    });
   } catch (error) {
     console.error('Metadata generation error:', error);
     return {
@@ -45,30 +50,32 @@ export async function generateMetadata({ params }) {
 // Main product page component with ISR - NO Suspense, direct render
 export default async function ProductPage({ params }) {
   const { slug } = await params;
+  let productData;
+  let configData;
   
   try {
     // Prefetch product data with ISR
-    const productData = await getProductDetails(slug);
+    productData = await getProductDetails(slug);
     
     if (!productData || !productData.id) {
       notFound();
     }
     
     // Prefetch global config
-    const configData = await getGlobalConfig();
-    
-    // Direct render - no Suspense wrapper
-    return (
-      <ProductDetails 
-        initialProduct={productData}
-        initialConfig={configData}
-        slug={slug}
-      />
-    );
+    configData = await getGlobalConfig();
   } catch (error) {
     console.error('Product page error:', error);
     notFound();
   }
+
+  // Direct render - no Suspense wrapper
+  return (
+    <ProductDetails 
+      initialProduct={productData}
+      initialConfig={configData}
+      slug={slug}
+    />
+  );
 }
 
 // Generate static params for popular products

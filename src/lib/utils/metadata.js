@@ -1,8 +1,13 @@
 import { getGlobalConfig } from "@/lib/api/global.service";
+import { getSeoMetadata } from "@/lib/api/seo.service";
 
 // Cache config to avoid multiple calls
 let configCache = null;
 let configPromise = null;
+
+function normalizeOpenGraphType(type) {
+  return type === "product" ? "website" : type;
+}
 
 async function getConfig() {
   if (configCache) return configCache;
@@ -32,6 +37,14 @@ export async function generateMetadata(options = {}) {
     ogImages,
     twitterCard = "summary_large_image",
     noIndex = false,
+    useSeoApi = true,
+    seoType = "page",
+    seoPage,
+    page,
+    pageName,
+    path,
+    slug,
+    id,
     ...rest
   } = options;
 
@@ -54,7 +67,7 @@ export async function generateMetadata(options = {}) {
     title: fullTitle,
     description: metaDescription,
     openGraph: {
-      type: ogType,
+      type: normalizeOpenGraphType(ogType),
       title: ogTitle || fullTitle,
       description: ogDescription || metaDescription,
       images: formattedImages,
@@ -82,8 +95,23 @@ export async function generateMetadata(options = {}) {
     };
   }
 
-  // Add any additional metadata
-  return { ...metadata, ...rest };
+  const fallbackMetadata = { ...metadata, ...rest };
+
+  if (!useSeoApi) {
+    return fallbackMetadata;
+  }
+
+  return getSeoMetadata(
+    {
+      type: seoType,
+      page: seoPage || page || pageName,
+      page_name: pageName,
+      path,
+      slug,
+      id,
+    },
+    fallbackMetadata
+  );
 }
 
 /**
@@ -102,6 +130,9 @@ export async function generateProductMetadata(product, options = {}) {
     description: cleanDescription,
     images: image ? [image] : [],
     ogType: "product",
+    seoType: "product",
+    slug: product.slug,
+    id: product.id,
     ...options,
   });
 }
@@ -119,6 +150,9 @@ export async function generateCategoryMetadata(category, options = {}) {
     description: description,
     images: image ? [image] : [],
     ogType: "website",
+    seoType: "category",
+    slug: category.slug,
+    id: category.id,
     ...options,
   });
 }
@@ -137,6 +171,9 @@ export async function generatePageMetadata(page, options = {}) {
     description: cleanDescription,
     images: image ? [image] : [],
     ogType: "article",
+    seoType: "business_page",
+    slug: page.slug,
+    id: page.id,
     ...options,
   });
 }
@@ -148,6 +185,7 @@ export async function generateStoreMetadata(options = {}) {
   return generateMetadata({
     title: "Store Locations",
     description: "Find our store locations and visit us today!",
+    seoPage: "store-location",
     ...options,
   });
 }
@@ -160,6 +198,7 @@ export async function generateContactMetadata(options = {}) {
   return generateMetadata({
     title: "Contact Us",
     description: "Get in touch with us for any queries or support",
+    seoPage: "contact-us",
     ...options,
   });
 }
@@ -171,6 +210,8 @@ export async function generateAboutMetadata(options = {}) {
   return generateMetadata({
     title: "About Us",
     description: "Learn more about our company and journey",
+    seoType: "business_page",
+    slug: "about-us",
     ...options,
   });
 }
@@ -182,6 +223,7 @@ export async function generatePreOrderMetaData(options = {}) {
   return generateMetadata({
     title: "Preorder - Snapcart",
     description: "Preorder your favorite products on Snapcart and be the first to receive them when they launch.",
+    seoPage: "preorder",
     ...options,
   });
 }
@@ -195,6 +237,8 @@ export async function generateDynamicPageMetadata(slug, options = {}) {
     return generateMetadata({
         title: `${slug.replace(/-/g, ' ')} | ${company}`,
         description: `Learn more about ${slug.replace(/-/g, ' ')} at ${company}.`,
+        seoType: "business_page",
+        slug,
         ...options,
     });
 }
@@ -208,6 +252,7 @@ export async function generateFAQMetadata(options = {}) {
     return generateMetadata({
         title: `FAQ - ${company}`,
         description: `Find answers to frequently asked questions about our products, services, and policies at ${company}.`,
+        seoPage: "faq",
         ...options,
     });
 }
@@ -221,6 +266,7 @@ export async function generateCartMetadata(options = {}) {
     return generateMetadata({
         title: `Your Cart`,
         description: `Review the items in your cart and proceed to checkout at ${company}.`,
+        seoPage: "cart",
         ...options,
     });
 }
@@ -234,6 +280,7 @@ export async function generateCheckoutMetadata(options = {}) {
     return generateMetadata({
         title: `Checkout`,
         description: `Complete your purchase and checkout securely at ${company}.`,
+        seoPage: "checkout",
         ...options,
     });
 }
@@ -247,6 +294,7 @@ export async function generateLoginMetadata(options = {}) {
     return generateMetadata({
         title: `Login`,
         description: `Access your account and manage your orders at ${company}.`,
+        seoPage: "login",
         ...options,
     });
 }
@@ -260,6 +308,7 @@ export async function generateRegisterMetadata(options = {}) {
     return generateMetadata({
         title: `Register`,
         description: `Create an account to enjoy personalized shopping experience at ${company}.`,
+        seoPage: "register",
         ...options,
     });
 }

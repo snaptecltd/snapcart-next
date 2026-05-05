@@ -43,7 +43,14 @@ function attrsToQuery(attrsObj) {
   return parts.join(";");
 }
 
-export default function CategoryPageContent({ initialData, initialFilters, levels: initialLevels }) {
+const EMPTY_FILTERS = {};
+
+export default function CategoryPageContent({
+  initialData,
+  initialFilters,
+  levels: initialLevels,
+  fixedFilters = EMPTY_FILTERS,
+}) {
   const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -51,12 +58,14 @@ export default function CategoryPageContent({ initialData, initialFilters, level
   const slug = params?.slug || [];
   
   const levels = useMemo(() => {
+    if (initialLevels) return initialLevels;
+
     return {
       category_slug: slug[0] || null,
       sub_category_slug: slug[1] || null,
       sub_sub_category_slug: slug[2] || null,
     };
-  }, [slug]);
+  }, [initialLevels, slug]);
 
   // Initialize ALL state with server data immediately - NO loading state
   const [ui, setUi] = useState(() => buildFilterStateFromUrl(searchParams));
@@ -132,8 +141,9 @@ export default function CategoryPageContent({ initialData, initialFilters, level
       category_slug: levels.category_slug,
       sub_category_slug: levels.sub_category_slug,
       sub_sub_category_slug: levels.sub_sub_category_slug,
+      ...fixedFilters,
     });
-  }, [ui, levels]);
+  }, [ui, levels, fixedFilters]);
 
   // Fetch data in background when filters change
   useEffect(() => {

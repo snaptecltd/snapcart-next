@@ -1,0 +1,258 @@
+import { API_CONFIG } from "./config";
+import { ENDPOINTS } from "./endpoints";
+
+const DEFAULT_REVALIDATE = 3600;
+const DEFAULT_SITEMAP_TYPES = "products,categories,brands,business_pages";
+
+function trimSlash(value = "") {
+  return String(value).replace(/\/+$/, "");
+}
+
+function getApiBaseUrl() {
+  return trimSlash(process.env.NEXT_PUBLIC_API_BASE_URL || API_CONFIG.BASE_URL);
+}
+
+export function getFrontendBaseUrl() {
+  if (process.env.NEXT_PUBLIC_SITE_URL) {
+    return trimSlash(process.env.NEXT_PUBLIC_SITE_URL);
+  }
+
+  if (process.env.SITE_URL) {
+    return trimSlash(process.env.SITE_URL);
+  }
+
+  if (process.env.VERCEL_URL) {
+    return `https://${trimSlash(process.env.VERCEL_URL)}`;
+  }
+
+  return "http://localhost:3000";
+}
+
+function toUrl(endpoint, params = {}) {
+  const url = new URL(`${getApiBaseUrl()}${endpoint}`);
+  const baseUrl = params.base_url || params.baseUrl || getFrontendBaseUrl();
+
+  url.searchParams.set("base_url", baseUrl);
+
+  Object.entries(params).forEach(([key, value]) => {
+    if (value === undefined || value === null || value === "") return;
+    if (key === "baseUrl") return;
+    url.searchParams.set(key, String(value));
+  });
+
+  return url;
+}
+
+async function fetchSeoJson(endpoint, params = {}, options = {}) {
+  const baseUrl = params.base_url || params.baseUrl || getFrontendBaseUrl();
+  const response = await fetch(toUrl(endpoint, params), {
+    headers: {
+      Accept: "application/json",
+      "X-Frontend-Base-Url": baseUrl,
+    },
+    next: { revalidate: options.revalidate ?? DEFAULT_REVALIDATE },
+  });
+
+  if (!response.ok) {
+    throw new Error(`SEO API request failed: ${response.status} ${endpoint}`);
+  }
+
+  const json = await response.json();
+  return json?.data ?? json;
+}
+
+function removeEmpty(value) {
+  if (Array.isArray(value)) {
+    const next = value.map(removeEmpty).filter((item) => item !== undefined);
+    return next.length ? next : undefined;
+  }
+
+  if (value && typeof value === "object") {
+    const next = {};
+
+    Object.entries(value).forEach(([key, item]) => {
+      const cleaned = removeEmpty(item);
+      if (cleaned !== undefined) next[key] = cleaned;
+    });
+
+    return Object.keys(next).length ? next : undefined;
+  }
+
+  if (value === null || value === undefined || value === "") return undefined;
+  return value;
+}
+
+function imageToMetadata(image) {
+  if (!image) return undefined;
+  return typeof image === "string" ? [{ url: image }] : [image];
+}
+
+function normalizeOpenGraphType(type) {
+  const allowed = new Set([
+    "website",
+    "article",
+    "book",
+    "profile",
+    "music.song",
+    "music.album",
+    "music.playlist",
+    "music.radio_station",
+    "video.movie",
+    "video.episode",
+    "video.tv_show",
+    "video.other",
+  ]);
+
+  return allowed.has(type) ? type : "website";
+}
+
+export function webmasterToolsToMetadata(webmasterTools) {
+  const tools = webmasterTools?.tools || {};
+  const verification = {};
+  const other = {};
+
+  Object.values(tools).forEach((tool) => {
+    const metaName = tool?.meta_tag?.name || tool?.meta_name;
+    const content = tool?.meta_tag?.content || tool?.verification_content;
+
+    if (!metaName || !content) return;
+
+    if (metaName === "google-site-verification") {
+      verification.google = content;
+      return;
+    }
+
+    if (metaName === "yandex-verification") {
+      verification.yandex = content;
+      return;
+    }
+
+    other[metaName] = content;
+  });
+
+  if (Object.keys(other).length) {
+    verification.other = other;
+  }
+
+  return removeEmpty({ verification }) || {};
+}
+
+export function robotsMetaToMetadata(robotsMeta, fallback = {}) {
+  if (!robotsMeta) return fallback;
+
+  const og = robotsMeta.open_graph || {};
+  const twitter = robotsMeta.twitter || {};
+  const title = robotsMeta.meta_title || robotsMeta.title || fallback.title;
+  const description = robotsMeta.meta_description || fallback.description;
+  const image = robotsMeta.meta_image || og.image || twitter.image;
+  const canonical = robotsMeta.canonical_url || fallback?.alternates?.canonical;
+
+  const metadata = {
+    ...fallback,
+    title,
+    description,
+    alternates: {
+      ...(fallback.alternates || {}),
+      canonical,
+    },
+    robots: robotsMeta.robots?.content || fallback.robots,
+    openGraph: {
+      ...(fallback.openGraph || {}),
+      type: normalizeOpenGraphType(og.type || fallback.openGraph?.type || "website"),
+      title: og.title || title,
+      description: og.description || description,
+      url: og.url || canonical,
+      images: imageToMetadata(image) || fallback.openGraph?.images,
+    },
+    twitter: {
+      ...(fallback.twitter || {}),
+      card: twitter.card || fallback.twitter?.card || "summary_large_image",
+      title: twitter.title || title,
+      description: twitter.description || description,
+      images: imageToMetadata(twitter.image || image) || fallback.twitter?.images,
+    },
+  };
+
+  return removeEmpty(metadata) || {};
+}
+
+export function seoHeadToMetadata(headData, fallback = {}) {
+  const metadata = robotsMetaToMetadata(headData?.robots_meta, fallback);
+  const verification = webmasterToolsToMetadata(headData?.webmaster_tools);
+
+  return removeEmpty({
+    ...metadata,
+    ...verification,
+  }) || fallback;
+}
+
+export async function getSeoHead(params = {}) {
+  return fetchSeoJson(ENDPOINTS.SEO_HEAD, params);
+}
+
+export async function getSeoMetadata(params = {}, fallback = {}) {
+  try {
+    const data = await getSeoHead(params);
+    return seoHeadToMetadata(data, fallback);
+  } catch (error) {
+    console.error("Failed to fetch SEO metadata:", error);
+    return fallback;
+  }
+}
+
+export async function getWebmasterTools() {
+  return fetchSeoJson(ENDPOINTS.SEO_WEBMASTER_TOOLS);
+}
+
+export async function getMarketingTools({ includeInactive = false } = {}) {
+  const data = await fetchSeoJson(ENDPOINTS.SEO_MARKETING_TOOLS, {
+    include_inactive: includeInactive ? 1 : undefined,
+  });
+  const tools = data?.tools || [];
+
+  return Array.isArray(tools) ? tools : Object.values(tools);
+}
+
+export async function getSitemapEntries(params = {}) {
+  const data = await fetchSeoJson(ENDPOINTS.SEO_SITEMAP, {
+    types: process.env.NEXT_PUBLIC_SITEMAP_TYPES || DEFAULT_SITEMAP_TYPES,
+    ...params,
+  });
+
+  return data?.entries || [];
+}
+
+export async function getRobotsTxt(params = {}) {
+  const baseUrl = params.base_url || params.baseUrl || getFrontendBaseUrl();
+  const response = await fetch(toUrl(ENDPOINTS.SEO_ROBOTS_TXT, params), {
+    headers: {
+      Accept: "text/plain",
+      "X-Frontend-Base-Url": baseUrl,
+    },
+    next: { revalidate: DEFAULT_REVALIDATE },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Robots API request failed: ${response.status}`);
+  }
+
+  return normalizeRobotsTxt(await response.text(), baseUrl);
+}
+
+export function fallbackRobotsTxt() {
+  return [
+    "User-agent: *",
+    "Allow: /",
+    `Sitemap: ${getFrontendBaseUrl()}/sitemap.xml`,
+    "",
+  ].join("\n");
+}
+
+function normalizeRobotsTxt(content, baseUrl = getFrontendBaseUrl()) {
+  const sitemap = `Sitemap: ${trimSlash(baseUrl)}/sitemap.xml`;
+  const lines = String(content || "")
+    .split(/\r?\n/)
+    .filter((line) => !/^sitemap:/i.test(line.trim()));
+
+  return `${lines.join("\n").trim()}\n${sitemap}\n`;
+}

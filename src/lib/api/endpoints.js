@@ -31,6 +31,15 @@ export const ENDPOINTS = {
   PRODUCT_DETAILS: `${PREFIX}/products/details`,
   RELATED_PRODUCTS: `${PREFIX}/products/related-products`,
 
+  // seo and marketing endpoints
+  SEO_SETTINGS: `${PREFIX}/seo/settings`,
+  SEO_HEAD: `${PREFIX}/seo/head`,
+  SEO_WEBMASTER_TOOLS: `${PREFIX}/seo/webmaster-tools`,
+  SEO_ROBOTS_TXT: `${PREFIX}/seo/robots.txt`,
+  SEO_SITEMAP: `${PREFIX}/seo/sitemap`,
+  SEO_ROBOTS_META: `${PREFIX}/seo/robots-meta`,
+  SEO_MARKETING_TOOLS: `${PREFIX}/seo/marketing-tools`,
+
   // auth endpoints 
   AUTH_REGISTER: `${PREFIX}/auth/register`,
   AUTH_LOGIN: `${PREFIX}/auth/login`,
