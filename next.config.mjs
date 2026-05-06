@@ -3,13 +3,9 @@ const nextConfig = {
   reactCompiler: true,
   distDir: process.env.NEXT_DIST_DIR || '.next',
 
-  // Important: Add output standalone for better production deployment
   output: 'standalone',
-  
-  // Add basePath if needed (usually empty)
   basePath: '',
-  
-  // Images configuration - add your production domain
+
   images: {
     remotePatterns: [
       {
@@ -28,22 +24,31 @@ const nextConfig = {
         pathname: "/**",
       },
     ],
-    // Allow unoptimized images if needed
     unoptimized: process.env.NODE_ENV === 'production',
   },
-  
-  // Add these for better production performance
-  // swcMinify: true,
+
   reactStrictMode: true,
-  
-  // Increase timeout for static generation
   staticPageGenerationTimeout: 120,
-  
-  // Disable turbopack in production for stability
-  experimental: {
+
+  experimental: {},
+
+  // IMPORTANT
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [
+          {
+            type: 'host',
+            value: 'www.rsm.com.bd', //change domain here
+          },
+        ],
+        destination: 'https://rsm.com.bd/:path*',
+        permanent: true,
+      },
+    ];
   },
-  
-  // Add headers for better caching
+
   async headers() {
     return [
       {
