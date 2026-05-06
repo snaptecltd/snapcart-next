@@ -8,21 +8,37 @@ function trimSlash(value = "") {
   return String(value).replace(/\/+$/, "");
 }
 
+export function normalizePublicUrl(value) {
+  if (!value) return value;
+
+  try {
+    const url = new URL(String(value));
+
+    if (url.hostname.startsWith("www.")) {
+      url.hostname = url.hostname.slice(4);
+    }
+
+    return trimSlash(url.toString());
+  } catch {
+    return trimSlash(String(value).replace(/\/\/www\./i, "//"));
+  }
+}
+
 function getApiBaseUrl() {
   return trimSlash(process.env.NEXT_PUBLIC_API_BASE_URL || API_CONFIG.BASE_URL);
 }
 
 export function getFrontendBaseUrl() {
   if (process.env.NEXT_PUBLIC_SITE_URL) {
-    return trimSlash(process.env.NEXT_PUBLIC_SITE_URL);
+    return normalizePublicUrl(process.env.NEXT_PUBLIC_SITE_URL);
   }
 
   if (process.env.SITE_URL) {
-    return trimSlash(process.env.SITE_URL);
+    return normalizePublicUrl(process.env.SITE_URL);
   }
 
   if (process.env.VERCEL_URL) {
-    return `https://${trimSlash(process.env.VERCEL_URL)}`;
+    return normalizePublicUrl(`https://${trimSlash(process.env.VERCEL_URL)}`);
   }
 
   return "http://localhost:3000";
@@ -30,7 +46,7 @@ export function getFrontendBaseUrl() {
 
 function toUrl(endpoint, params = {}) {
   const url = new URL(`${getApiBaseUrl()}${endpoint}`);
-  const baseUrl = params.base_url || params.baseUrl || getFrontendBaseUrl();
+  const baseUrl = normalizePublicUrl(params.base_url || params.baseUrl || getFrontendBaseUrl());
 
   url.searchParams.set("base_url", baseUrl);
 
@@ -44,7 +60,7 @@ function toUrl(endpoint, params = {}) {
 }
 
 async function fetchSeoJson(endpoint, params = {}, options = {}) {
-  const baseUrl = params.base_url || params.baseUrl || getFrontendBaseUrl();
+  const baseUrl = normalizePublicUrl(params.base_url || params.baseUrl || getFrontendBaseUrl());
   const response = await fetch(toUrl(endpoint, params), {
     headers: {
       Accept: "application/json",
@@ -219,11 +235,14 @@ export async function getSitemapEntries(params = {}) {
     ...params,
   });
 
-  return data?.entries || [];
+  return (data?.entries || []).map((entry) => ({
+    ...entry,
+    loc: normalizePublicUrl(entry.loc),
+  }));
 }
 
 export async function getRobotsTxt(params = {}) {
-  const baseUrl = params.base_url || params.baseUrl || getFrontendBaseUrl();
+  const baseUrl = normalizePublicUrl(params.base_url || params.baseUrl || getFrontendBaseUrl());
   const response = await fetch(toUrl(ENDPOINTS.SEO_ROBOTS_TXT, params), {
     headers: {
       Accept: "text/plain",
