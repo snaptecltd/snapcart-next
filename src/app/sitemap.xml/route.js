@@ -4,7 +4,7 @@ import { getSitemapEntries } from "@/lib/api/seo.service";
 export async function GET() {
   try {
     const entries = await getSitemapEntries();
-    console.log(entries);
+
     return new Response(buildSitemapXml(entries), {
       headers: {
         "Content-Type": "application/xml; charset=utf-8",

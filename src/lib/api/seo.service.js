@@ -14,14 +14,46 @@ export function normalizePublicUrl(value) {
   try {
     const url = new URL(String(value));
 
-    if (url.hostname.startsWith("www.")) {
-      url.hostname = url.hostname.slice(4);
+    if (shouldUseWww(url.hostname)) {
+      url.hostname = `www.${url.hostname}`;
     }
 
     return trimSlash(url.toString());
   } catch {
-    return trimSlash(String(value).replace(/\/\/www\./i, "//"));
+    return trimSlash(String(value));
   }
+}
+
+function shouldUseWww(hostname) {
+  const host = String(hostname || "").toLowerCase();
+  const labels = host.split(".");
+
+  if (
+    !host ||
+    host === "localhost" ||
+    host.startsWith("www.") ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".vercel.app") ||
+    /^\d{1,3}(\.\d{1,3}){3}$/.test(host) ||
+    host.includes(":")
+  ) {
+    return false;
+  }
+
+  if (labels.length === 2) return true;
+
+  const secondLevelTlds = new Set([
+    "com.bd",
+    "net.bd",
+    "org.bd",
+    "co.uk",
+    "com.au",
+    "com.sg",
+    "co.in",
+    "com.my",
+  ]);
+
+  return labels.length === 3 && secondLevelTlds.has(labels.slice(1).join("."));
 }
 
 function getApiBaseUrl() {
@@ -52,7 +84,7 @@ function toUrl(endpoint, params = {}) {
 
   Object.entries(params).forEach(([key, value]) => {
     if (value === undefined || value === null || value === "") return;
-    if (key === "baseUrl") return;
+    if (key === "baseUrl" || key === "base_url") return;
     url.searchParams.set(key, String(value));
   });
 
@@ -154,7 +186,7 @@ export function webmasterToolsToMetadata(webmasterTools) {
 }
 
 export function robotsMetaToMetadata(robotsMeta, fallback = {}) {
-  if (!robotsMeta) return fallback;
+  if (!robotsMeta) return normalizeMetadataUrls(fallback);
 
   const og = robotsMeta.open_graph || {};
   const twitter = robotsMeta.twitter || {};
@@ -162,6 +194,8 @@ export function robotsMetaToMetadata(robotsMeta, fallback = {}) {
   const description = robotsMeta.meta_description || fallback.description;
   const image = robotsMeta.meta_image || og.image || twitter.image;
   const canonical = robotsMeta.canonical_url || fallback?.alternates?.canonical;
+  const normalizedCanonical = normalizePublicUrl(canonical);
+  const normalizedOgUrl = normalizePublicUrl(og.url || canonical);
 
   const metadata = {
     ...fallback,
@@ -169,7 +203,7 @@ export function robotsMetaToMetadata(robotsMeta, fallback = {}) {
     description,
     alternates: {
       ...(fallback.alternates || {}),
-      canonical,
+      canonical: normalizedCanonical,
     },
     robots: robotsMeta.robots?.content || fallback.robots,
     openGraph: {
@@ -177,7 +211,7 @@ export function robotsMetaToMetadata(robotsMeta, fallback = {}) {
       type: normalizeOpenGraphType(og.type || fallback.openGraph?.type || "website"),
       title: og.title || title,
       description: og.description || description,
-      url: og.url || canonical,
+      url: normalizedOgUrl,
       images: imageToMetadata(image) || fallback.openGraph?.images,
     },
     twitter: {
@@ -196,10 +230,10 @@ export function seoHeadToMetadata(headData, fallback = {}) {
   const metadata = robotsMetaToMetadata(headData?.robots_meta, fallback);
   const verification = webmasterToolsToMetadata(headData?.webmaster_tools);
 
-  return removeEmpty({
+  return normalizeMetadataUrls(removeEmpty({
     ...metadata,
     ...verification,
-  }) || fallback;
+  }) || fallback);
 }
 
 export async function getSeoHead(params = {}) {
@@ -212,7 +246,7 @@ export async function getSeoMetadata(params = {}, fallback = {}) {
     return seoHeadToMetadata(data, fallback);
   } catch (error) {
     console.error("Failed to fetch SEO metadata:", error);
-    return fallback;
+    return normalizeMetadataUrls(fallback);
   }
 }
 
@@ -274,4 +308,24 @@ function normalizeRobotsTxt(content, baseUrl = getFrontendBaseUrl()) {
     .filter((line) => !/^sitemap:/i.test(line.trim()));
 
   return `${lines.join("\n").trim()}\n${sitemap}\n`;
+}
+
+function normalizeMetadataUrls(metadata = {}) {
+  if (!metadata || typeof metadata !== "object") return metadata;
+
+  return removeEmpty({
+    ...metadata,
+    alternates: metadata.alternates
+      ? {
+          ...metadata.alternates,
+          canonical: normalizePublicUrl(metadata.alternates.canonical),
+        }
+      : metadata.alternates,
+    openGraph: metadata.openGraph
+      ? {
+          ...metadata.openGraph,
+          url: normalizePublicUrl(metadata.openGraph.url),
+        }
+      : metadata.openGraph,
+  }) || {};
 }
