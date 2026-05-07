@@ -40,10 +40,10 @@ const nextConfig = {
         has: [
           {
             type: 'host',
-            value: 'www.rsm.com.bd', //change domain here
+            value: 'rsm.com.bd', // change domain here
           },
         ],
-        destination: 'https://rsm.com.bd/:path*',
+        destination: 'https://www.rsm.com.bd/:path*',
         permanent: true,
       },
     ];
