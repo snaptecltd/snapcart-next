@@ -218,7 +218,7 @@ export default function HomeSlider({ initialData }) {
           <div className="d-flex flex-row flex-md-column gap-3">          
             {sidebanners.map((banner, idx) => (
               <Link 
-                href={banner.link || "/product/galaxy-watch"} 
+                href={banner.url || "/product/galaxy-watch"} 
                 className="flex-fill" 
                 key={banner.id || idx}
               >
@@ -252,7 +252,7 @@ export default function HomeSlider({ initialData }) {
           <div className="row g-3">
             {sidebanners.map((banner, idx) => (
               <div className="col-6" key={banner.id || idx}>
-                <Link href={banner.link || "/product/galaxy-watch"}>
+                <Link href={banner.url || "/product/galaxy-watch"}>
                   <div className="position-relative w-100">
                     <img
                       src={banner.photo_full_url?.path || banner.image || "/side1.webp"}
