@@ -1,6 +1,7 @@
 import CategoryPageContent from "@/app/[...slug]/CategoryPageContent";
-import { getFilteredProducts } from "@/lib/api/global.service";
+import { getFilteredProducts, getNavCategories } from "@/lib/api/global.service";
 import { getSeoMetadata } from "@/lib/api/seo.service";
+import { findCategoryBySlugPath, getCategorySeoSummary } from "@/lib/utils/category-seo";
 import { notFound } from "next/navigation";
 
 export const dynamic = "force-static";
@@ -35,6 +36,11 @@ function buildFilters(slug = [], searchParams = {}) {
 export async function generateMetadata({ params }) {
   const { slug = [] } = await params;
   const seoSlug = slug?.[slug.length - 1];
+  const levels = {
+    category_slug: slug?.[0] || null,
+    sub_category_slug: slug?.[1] || null,
+    sub_sub_category_slug: slug?.[2] || null,
+  };
 
   if (!seoSlug) {
     return getSeoMetadata(
@@ -44,6 +50,25 @@ export async function generateMetadata({ params }) {
         description: "Browse Snapcart products by category.",
       }
     );
+  }
+
+  try {
+    const categories = await getNavCategories();
+    const category = findCategoryBySlugPath(categories, levels);
+
+    if (category) {
+      const description = getCategorySeoSummary(category);
+
+      return getSeoMetadata(
+        { type: "category", slug: seoSlug, id: category.id },
+        {
+          title: `${category.name} | Products`,
+          description: description || "Shop category products at best prices.",
+        }
+      );
+    }
+  } catch (error) {
+    console.error("Category metadata error:", error);
   }
 
   return getSeoMetadata(
@@ -61,9 +86,13 @@ export default async function CategoriesPage({ params, searchParams }) {
   const { initialFilters, levels } = buildFilters(slug, resolvedSearchParams);
 
   let initialData;
+  let navCategories = [];
 
   try {
-    initialData = await getFilteredProducts(initialFilters);
+    [initialData, navCategories] = await Promise.all([
+      getFilteredProducts(initialFilters),
+      getNavCategories().catch(() => []),
+    ]);
   } catch (error) {
     console.error("Categories page error:", error);
     notFound();
@@ -76,6 +105,7 @@ export default async function CategoriesPage({ params, searchParams }) {
       initialData={initialData}
       initialFilters={initialFilters}
       levels={levels}
+      selectedCategory={findCategoryBySlugPath(navCategories, levels)}
     />
   );
 }

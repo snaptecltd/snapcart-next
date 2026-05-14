@@ -1,11 +1,12 @@
 // app/[...slug]/CategoryPageContent.js
 "use client";
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import FilterSidebar from "@/components/shop/filters/FilterSidebar";
 import ProductGrid from "@/components/shop/products/ProductGrid";
 import PaginationBar from "@/components/shop/products/PaginationBar";
 import { filterProducts } from "@/lib/api/global.service";
+import { getCategoryMetaDescription, sanitizeCategoryHtml } from "@/lib/utils/category-seo";
 import { cleanObject, parseCSV, toCSV } from "@/lib/utils/qs";
 
 function buildFilterStateFromUrl(searchParams) {
@@ -50,29 +51,29 @@ export default function CategoryPageContent({
   initialFilters,
   levels: initialLevels,
   fixedFilters = EMPTY_FILTERS,
+  selectedCategory,
 }) {
   const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
-
-  const slug = params?.slug || [];
   
   const levels = useMemo(() => {
     if (initialLevels) return initialLevels;
+    const slug = params?.slug || [];
 
     return {
       category_slug: slug[0] || null,
       sub_category_slug: slug[1] || null,
       sub_sub_category_slug: slug[2] || null,
     };
-  }, [initialLevels, slug]);
+  }, [initialLevels, params]);
 
   // Initialize ALL state with server data immediately - NO loading state
-  const [ui, setUi] = useState(() => buildFilterStateFromUrl(searchParams));
+  const ui = useMemo(() => buildFilterStateFromUrl(searchParams), [searchParams]);
   const [products, setProducts] = useState(() => initialData?.products || []);
   const [total, setTotal] = useState(() => Number(initialData?.total_size || 0));
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
-  const [isClient, setIsClient] = useState(false);
+  const hasLoadedClientFilters = useRef(false);
   
   // Transform facets into meta structure immediately
   const [meta, setMeta] = useState(() => {
@@ -109,18 +110,6 @@ export default function CategoryPageContent({
     };
   });
 
-  // Mark client-side for interactive features
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
-
-  // Keep ui state synced when url changes (Back button)
-  useEffect(() => {
-    if (!isClient) return;
-    const newUi = buildFilterStateFromUrl(searchParams);
-    setUi(newUi);
-  }, [searchParams, isClient]);
-
   const apiFilters = useMemo(() => {
     const attr = {};
     Object.entries(ui.attrs || {}).forEach(([k, vals]) => {
@@ -151,7 +140,12 @@ export default function CategoryPageContent({
     const isInitialLoad = initialFilters && 
       JSON.stringify(apiFilters) === JSON.stringify(initialFilters);
     
-    if (!isInitialLoad && isClient) {
+    if (!hasLoadedClientFilters.current) {
+      hasLoadedClientFilters.current = true;
+      if (isInitialLoad) return;
+    }
+
+    if (!isInitialLoad) {
       const loadData = async () => {
         try {
           const data = await filterProducts(apiFilters);
@@ -191,7 +185,7 @@ export default function CategoryPageContent({
       
       loadData();
     }
-  }, [apiFilters, initialFilters, isClient]);
+  }, [apiFilters, initialFilters]);
 
   const pushUrl = useCallback((next) => {
     const q = new URLSearchParams();
@@ -264,6 +258,9 @@ export default function CategoryPageContent({
   }, [onSetPrice, onToggleBrand, onToggleColor, onToggleAttr]);
 
   const totalPages = Math.max(1, Math.ceil(total / ui.limit));
+  const categoryDescriptionHtml = useMemo(() => {
+    return sanitizeCategoryHtml(getCategoryMetaDescription(selectedCategory));
+  }, [selectedCategory]);
 
   // Render immediately with server data - NO loading check
   return (
@@ -350,8 +347,20 @@ export default function CategoryPageContent({
         </div>
       </div>
 
+      {categoryDescriptionHtml && (
+        <section
+          className="category-seo-content mt-4 pt-4 border-top"
+          aria-label={`${selectedCategory?.name || "Category"} description`}
+        >
+          <div
+            className="category-seo-content__body"
+            dangerouslySetInnerHTML={{ __html: categoryDescriptionHtml }}
+          />
+        </section>
+      )}
+
       {/* Mobile Filter Sidebar */}
-      {mobileFilterOpen && isClient && (
+      {mobileFilterOpen && (
         <div className="d-lg-none">
           <div
             className="mobile-filter-overlay"
