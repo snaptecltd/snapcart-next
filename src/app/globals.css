@@ -105,6 +105,49 @@ body {
   max-height: 200px;
 }
 
+.category-seo-content {
+  color: #1f2933;
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.category-seo-content__body > *:last-child {
+  margin-bottom: 0;
+}
+
+.category-seo-content__body p,
+.category-seo-content__body ul,
+.category-seo-content__body ol {
+  margin-bottom: 0.85rem;
+}
+
+.category-seo-content__body ul,
+.category-seo-content__body ol {
+  padding-left: 1.25rem;
+}
+
+.category-seo-content__body h1,
+.category-seo-content__body h2,
+.category-seo-content__body h3,
+.category-seo-content__body h4 {
+  margin: 1.25rem 0 0.65rem;
+  color: #111827;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.category-seo-content__body img,
+.category-seo-content__body iframe,
+.category-seo-content__body video {
+  max-width: 100%;
+}
+
+.category-seo-content__body table {
+  width: 100%;
+  display: block;
+  overflow-x: auto;
+}
+
 .Header-module__KppamW__icon_btn i{
   color: #fff;;
 }
