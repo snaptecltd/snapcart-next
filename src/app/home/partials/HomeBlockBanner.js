@@ -1,57 +1,43 @@
-"use client";
-
-import { useState, useEffect } from "react";
-import useSWR from "swr";
-import Link from "next/link";
 import { getHomeBlockBanner } from "@/lib/api/global.service";
 
-export default function HomeBlockBanner() {
-  const [banner, setBanner] = useState(null);
+export default async function HomeBlockBanner() {
+  let banner = null;
 
-  // Fetch the home block banner data
-    const { data, error, isLoading } = useSWR(
-        "home-block-banner",
-        getHomeBlockBanner,
-        {
-            revalidateOnFocus: false,
-            dedupingInterval: 1000 * 60 * 30, // 30 mins cache
-        }
-    );
-  useEffect(() => {
-    if (data) {
-      setBanner(data); // Store the banner data in the state
-    }
-  }, [data]);
+  try {
+    const data = await getHomeBlockBanner();
+    banner = data?.data || data || null;
+  } catch (error) {
+    console.error("HomeBlockBanner error:", error);
+    return null;
+  }
 
-  // Handle loading, error, or no data
-  if (isLoading) return null;
-  if (error) return <div>Error fetching banner</div>;
-  if (!banner) return <div>No banner found</div>;
+  const image = banner?.photo_full_url?.path || banner?.image || null;
+  if (!image) return null;
+
+  const content = (
+    <img
+      src={image}
+      alt={banner.title || "Home Block Banner"}
+      width={1440}
+      height={320}
+      className="home-block-banner-image"
+      loading="lazy"
+      decoding="async"
+    />
+  );
 
   return (
-    <section className="py-4">
+    <section className="py-4 home-block-banner-section">
       <div className="container">
-        {/* Home Block Banner */}
-        {banner?.photo_full_url?.path && (
-          <div className="d-flex justify-content-center align-items-center">
-            <div className="position-relative overflow-hidden rounded-3">
-              {/* Optional: Add a clickable link */}
-              {banner.url && (
-                <Link
-                  href={banner.url}
-                  className="w-100"
-                >
-                <img
-                  src={banner.photo_full_url.path}
-                  alt={banner.title || "Home Block Banner"}
-                  className="w-100"
-                  style={{ objectFit: "cover", height: "auto" }}
-                />
-                </Link>
-              )}
-            </div>
-          </div>
-        )}
+        <div className="home-block-banner-frame">
+          {banner.url ? (
+            <a href={banner.url} className="d-block w-100 h-100">
+              {content}
+            </a>
+          ) : (
+            content
+          )}
+        </div>
       </div>
     </section>
   );

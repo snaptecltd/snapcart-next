@@ -1,90 +1,23 @@
 // src/app/home/partials/FeaturedProducts.js
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { useRef, useState } from "react";
 import ProductCard from "@/components/product/ProductCard";
 import SectionTitle from "@/components/html/SectionTitle";
-import ProductCardSkeleton from "@/components/skeleton/ProductCardSkeleton";
-import { 
-  getFeaturedProducts,
-  getBestSellingProducts,
-  getTopRatedProducts
-} from "@/lib/api/global.service";
 
 const TABS = [
-  { key: "featured", label: "BEST DEALS", fetcher: getFeaturedProducts, useCache: true },
-  { key: "best_selling", label: "TOP SELLING", fetcher: getBestSellingProducts, useCache: false },
-  { key: "top_rated", label: "TOP RATED", fetcher: getTopRatedProducts, useCache: false },
+  { key: "featured", label: "BEST DEALS" },
+  { key: "best_selling", label: "TOP SELLING" },
+  { key: "top_rated", label: "TOP RATED" },
 ];
 
 export default function FeaturedProducts({ initialData }) {
   const [active, setActive] = useState("featured");
-  const [loading, setLoading] = useState(false);
   const sliderRef = useRef(null);
   
-  // State for products
-  const [featuredProducts, setFeaturedProducts] = useState(initialData?.featured?.products || []);
-  const [bestSellingProducts, setBestSellingProducts] = useState([]);
-  const [topRatedProducts, setTopRatedProducts] = useState([]);
-  
-  // Track loading states for each tab
-  const [tabLoading, setTabLoading] = useState({
-    featured: false,
-    best_selling: false,
-    top_rated: false
-  });
-  
-  // Track if tabs have been loaded
-  const [loadedTabs, setLoadedTabs] = useState({
-    featured: true,
-    best_selling: false,
-    top_rated: false
-  });
-
-  // Load best selling products
-  const loadBestSellingProducts = async () => {
-    if (loadedTabs.best_selling) return;
-    setTabLoading(prev => ({ ...prev, best_selling: true }));
-    try {
-      const data = await getBestSellingProducts();
-      const products = data?.products ?? [];
-      setBestSellingProducts(products);
-      setLoadedTabs(prev => ({ ...prev, best_selling: true }));
-    } catch (error) {
-      console.error("Failed to load best selling:", error);
-      setBestSellingProducts([]);
-    } finally {
-      setTabLoading(prev => ({ ...prev, best_selling: false }));
-    }
-  };
-
-  // Load top rated products
-  const loadTopRatedProducts = async () => {
-    if (loadedTabs.top_rated) return;
-    setTabLoading(prev => ({ ...prev, top_rated: true }));
-    try {
-      const data = await getTopRatedProducts();
-      const products = data?.products ?? [];
-      setTopRatedProducts(products);
-      setLoadedTabs(prev => ({ ...prev, top_rated: true }));
-    } catch (error) {
-      console.error("Failed to load top rated:", error);
-      setTopRatedProducts([]);
-    } finally {
-      setTabLoading(prev => ({ ...prev, top_rated: false }));
-    }
-  };
-
-  // Handle tab change
-  const handleTabChange = async (tabKey) => {
-    setActive(tabKey);
-    if (tabKey === 'best_selling') {
-      await loadBestSellingProducts();
-    } else if (tabKey === 'top_rated') {
-      await loadTopRatedProducts();
-    }
-  };
+  const [featuredProducts] = useState(initialData?.featured?.products || []);
+  const [bestSellingProducts] = useState(initialData?.best_selling?.products || []);
+  const [topRatedProducts] = useState(initialData?.top_rated?.products || []);
 
   // Get current products
   const getCurrentProducts = () => {
@@ -104,10 +37,6 @@ export default function FeaturedProducts({ initialData }) {
   };
 
   const currentProducts = getCurrentProducts();
-  const isLoading = tabLoading[active];
-
-  // Don't hide the component even if no products
-  // Just show appropriate message
 
   return (
     <section className="py-4 py-md-5">
@@ -142,7 +71,6 @@ export default function FeaturedProducts({ initialData }) {
         <div className="d-flex gap-2 mb-4 flex-wrap">
           {TABS.map((tab) => {
             const isActive = tab.key === active;
-            const isLoadingThis = tabLoading[tab.key];
             
             return (
               <button
@@ -151,27 +79,16 @@ export default function FeaturedProducts({ initialData }) {
                 className={`btn btn-sm rounded-pill px-4 ${
                   isActive ? "btn-dark" : "btn-light border"
                 }`}
-                onClick={() => handleTabChange(tab.key)}
-                disabled={isLoadingThis}
+                onClick={() => setActive(tab.key)}
               >
                 {tab.label}
-                {isLoadingThis && (
-                  <span className="ms-2">
-                    <i className="fas fa-spinner fa-spin"></i>
-                  </span>
-                )}
               </button>
             );
           })}
         </div>
 
-        {/* Loading State */}
-        {isLoading && (
-          <ProductCardSkeleton count={5} />
-        )}
-
         {/* No Data State - Show message instead of hiding */}
-        {!isLoading && currentProducts.length === 0 && (
+        {currentProducts.length === 0 && (
           <div className="text-center py-5">
             <i className="fas fa-box-open fa-3x text-muted mb-3"></i>
             <p className="text-muted mb-0">No products found in this category.</p>
@@ -180,7 +97,7 @@ export default function FeaturedProducts({ initialData }) {
         )}
 
         {/* Products Slider */}
-        {!isLoading && currentProducts.length > 0 && (
+        {currentProducts.length > 0 && (
           <>
             <div
               ref={sliderRef}

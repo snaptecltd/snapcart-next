@@ -101,8 +101,68 @@ body {
   overflow: hidden;
 }
 
+.section-title {
+  font-size: 32px;
+}
+
+@media (max-width: 767.98px) {
+  .section-title {
+    font-size: 25px;
+  }
+}
+
 .max-h-200 {
   max-height: 200px;
+}
+
+.product-card-image-frame {
+  height: 210px;
+  min-height: 210px;
+}
+
+.home-block-banner-frame {
+  aspect-ratio: 1440 / 320;
+  min-height: 120px;
+  overflow: hidden;
+  border-radius: 0.5rem;
+}
+
+.home-block-banner-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.deal-banner-frame {
+  aspect-ratio: 16 / 9;
+  min-height: 355px;
+  height: 100%;
+}
+
+.bottom-text-banner-frame {
+  aspect-ratio: 16 / 9;
+  min-height: 200px;
+}
+
+@media (max-width: 767.98px) {
+  .home-category-mobile-extra {
+    display: none;
+  }
+
+  .product-card-image-frame {
+    height: 190px;
+    min-height: 190px;
+  }
+
+  .home-block-banner-frame {
+    aspect-ratio: 16 / 5;
+    min-height: 100px;
+  }
+
+  .deal-banner-frame {
+    min-height: 220px;
+  }
 }
 
 .category-seo-content {

@@ -1,23 +1,52 @@
 // src/app/home/partials/FeaturedProductsWrapper.js
-import { getFeaturedProducts } from "@/lib/api/global.service";
+import {
+  getBestSellingProducts,
+  getFeaturedProducts,
+  getTopRatedProducts,
+} from "@/lib/api/global.service";
+import { toProductCardList } from "@/lib/utils/product-card-data";
 import FeaturedProducts from "./FeaturedProducts";
 
 export default async function FeaturedProductsWrapper() {
   try {
-    // শুধু featured products ISR থেকে fetch করবে
-    const data = await getFeaturedProducts();
-    const products = data?.products ?? [];
-    
-    const initialData = {
-      featured: {
-        products: products,
-        hasData: products.length > 0
-      }
-    };
-    
-    return <FeaturedProducts initialData={initialData} />;
+    const [featuredData, bestSellingData, topRatedData] = await Promise.all([
+      getFeaturedProducts(),
+      getBestSellingProducts(),
+      getTopRatedProducts(),
+    ]);
+
+    const featuredProducts = toProductCardList(featuredData?.products ?? []);
+    const bestSellingProducts = toProductCardList(bestSellingData?.products ?? []);
+    const topRatedProducts = toProductCardList(topRatedData?.products ?? []);
+
+    return (
+      <FeaturedProducts
+        initialData={{
+          featured: {
+            products: featuredProducts,
+            hasData: featuredProducts.length > 0,
+          },
+          best_selling: {
+            products: bestSellingProducts,
+            hasData: bestSellingProducts.length > 0,
+          },
+          top_rated: {
+            products: topRatedProducts,
+            hasData: topRatedProducts.length > 0,
+          },
+        }}
+      />
+    );
   } catch (error) {
     console.error("FeaturedProductsWrapper error:", error);
-    return <FeaturedProducts initialData={{ featured: { products: [], hasData: false } }} />;
+    return (
+      <FeaturedProducts
+        initialData={{
+          featured: { products: [], hasData: false },
+          best_selling: { products: [], hasData: false },
+          top_rated: { products: [], hasData: false },
+        }}
+      />
+    );
   }
 }

@@ -1,13 +1,12 @@
 // src/app/home/partials/DealOfTheDay.js
 "use client";
 
-import { useState, useEffect } from "react";
 import SectionTitle from "@/components/html/SectionTitle";
 import ProductCardType2 from "@/components/product/ProductCardType2";
 
 export default function DealOfTheDay({ initialData }) {
-  const [banner, setBanner] = useState(initialData?.banner || null);
-  const [products, setProducts] = useState(initialData?.products || []);
+  const banner = initialData?.banner || null;
+  const products = initialData?.products || [];
 
   // If no data, don't render
   if (!products || products.length === 0) {
@@ -23,15 +22,17 @@ export default function DealOfTheDay({ initialData }) {
           <div className="col-12 col-md-6 mb-4">
             {banner && banner.photo_full_url?.path ? (
               <div
-                className="position-relative overflow-hidden rounded-3 shadow-sm"
-                style={{ height: "100%" }}
+                className="deal-banner-frame position-relative overflow-hidden rounded-3 shadow-sm"
               >
                 <img
                   src={banner.photo_full_url.path}
                   alt={banner.title || "Deal of the Day Banner"}
                   className="w-100"
                   style={{ objectFit: "cover", height: "100%" }}
+                  width={720}
+                  height={400}
                   loading="lazy"
+                  decoding="async"
                   onError={(e) => {
                     e.target.src = "/placeholder-banner.jpg";
                   }}
@@ -39,8 +40,7 @@ export default function DealOfTheDay({ initialData }) {
               </div>
             ) : (
               <div
-                className="position-relative overflow-hidden rounded-3 shadow-sm bg-light"
-                style={{ height: "355px" }}
+                className="deal-banner-frame position-relative overflow-hidden rounded-3 shadow-sm bg-light"
               >
                 <div
                   className="w-100 h-100"

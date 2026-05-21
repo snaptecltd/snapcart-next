@@ -1,7 +1,7 @@
 // src/app/home/partials/HomeCategories.js
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import SectionTitle from "@/components/html/SectionTitle";
 
@@ -39,20 +39,6 @@ function Skeleton() {
 export default function HomeCategories({ initialData }) {
   const [featured] = useState(initialData?.featured || []);
   const [showAllMobile, setShowAllMobile] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-
-  // Detect mobile viewport (Bootstrap md breakpoint: 768px)
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
-
-  // Reset showAllMobile when featured data changes (on initial load)
-  useEffect(() => {
-    setShowAllMobile(false);
-  }, [featured]);
 
   // Show skeleton only if no data
   if (featured.length === 0) {
@@ -60,8 +46,6 @@ export default function HomeCategories({ initialData }) {
   }
 
   const MOBILE_LIMIT = 6;
-  const shouldLimit = isMobile && !showAllMobile && featured.length > MOBILE_LIMIT;
-  const visibleItems = shouldLimit ? featured.slice(0, MOBILE_LIMIT) : featured;
 
   return (
     <section className="py-3">
@@ -70,12 +54,16 @@ export default function HomeCategories({ initialData }) {
 
         {/* Grid */}
         <div className="row g-4 g-md-5 row-cols-3 row-cols-sm-4 row-cols-md-6 row-cols-lg-8">
-          {visibleItems.map((cat) => {
+          {featured.map((cat, index) => {
             const icon = cat?.icon_full_url?.path;
             const href = `/${cat.slug}`;
+            const hideExtraOnMobile = !showAllMobile && index >= MOBILE_LIMIT;
 
             return (
-              <div key={cat.id} className="col">
+              <div
+                key={cat.id}
+                className={`col ${hideExtraOnMobile ? "home-category-mobile-extra" : ""}`}
+              >
                 <Link
                   href={href}
                   className="text-decoration-none d-flex flex-column align-items-center text-center"
@@ -124,8 +112,8 @@ export default function HomeCategories({ initialData }) {
         </div>
 
         {/* Show more/less (ONLY mobile) */}
-        {isMobile && featured.length > MOBILE_LIMIT && (
-          <div className="text-center mt-3">
+        {featured.length > MOBILE_LIMIT && (
+          <div className="text-center mt-3 d-md-none">
             <button
               type="button"
               className="btn btn-outline-dark btn-sm rounded-pill px-4"

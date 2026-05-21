@@ -7,10 +7,12 @@ import NewArrivalProducts from './home/partials/NewArrivalProductsWrapper';
 import HomeBlockBanner from './home/partials/HomeBlockBanner';
 import Brands from './home/partials/BrandsWrapper';
 import BottomTextCard from './home/partials/BottomTextCardWrapper';
-import FeaturedDeals from './home/partials/FeaturedDeals';
+import FeaturedDeals from './home/partials/FeaturedDealsWrapper';
 
 import { getGlobalConfig } from '@/lib/api/global.service';
 import { getSeoMetadata } from '@/lib/api/seo.service';
+
+export const revalidate = 3600;
 
 export async function generateMetadata() {
   let company = 'Snapcart';

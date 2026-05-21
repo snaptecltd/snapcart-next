@@ -1,5 +1,6 @@
 // src/app/home/partials/DealOfTheDayWrapper.js
 import { getDealOfTheDay } from "@/lib/api/global.service";
+import { toProductCardData } from "@/lib/utils/product-card-data";
 import DealOfTheDay from "./DealOfTheDay";
 
 export default async function DealOfTheDayWrapper() {
@@ -7,7 +8,13 @@ export default async function DealOfTheDayWrapper() {
     const data = await getDealOfTheDay();
     
     const banner = data?.banner || null;
-    const products = data?.products || [];
+    const products = (data?.products || [])
+      .map((item) => (
+        item?.product
+          ? { ...item, product: toProductCardData(item.product) }
+          : toProductCardData(item)
+      ))
+      .filter(Boolean);
     
     // Only render if products exist
     if (products.length === 0) {
