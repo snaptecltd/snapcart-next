@@ -10,7 +10,7 @@ import RevalidationTrigger from "@/components/RevalidationTrigger";
 
 import HeaderWrapper from "@/components/HeaderWrapper"; // Import the wrapper
 import Footer from "../components/Footer";
-import FaviconUpdater from "../components/FaviconUpdater";
+import FaviconUpdaterWrapper from "../components/FaviconUpdaterWrapper";
 import GuestInit from "./GuestInit";
 import MarketingScripts from "@/components/MarketingScripts";
 import { getSeoMetadata } from "@/lib/api/seo.service";
@@ -53,7 +53,7 @@ export default function RootLayout({ children }) {
         <MarketingScripts />
         <BootstrapClient />
         {/* <GlobalConfigProvider> */}
-          <FaviconUpdater />
+          <FaviconUpdaterWrapper />
           <HeaderWrapper />
           <RevalidationTrigger /> {/* trigger cache revalidation */}
           <GuestInit />
@@ -62,13 +62,6 @@ export default function RootLayout({ children }) {
           <Footer />
           <FloatingWhatsapp />
         {/* </GlobalConfigProvider> */}
-        {/* Load Bootstrap JS bundle */}
-        <script 
-          src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" 
-          integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" 
-          crossOrigin="anonymous"
-          async
-        ></script>
       </body>
     </html>
   );

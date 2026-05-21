@@ -1,12 +1,9 @@
 // src/app/home/partials/BottomTextCard.js
 "use client";
 
-import { useEffect, useState } from "react";
-import SectionTitle from "@/components/html/SectionTitle";
-
 export default function BottomTextCard({ initialCards = [], initialBanners = [] }) {
-  const [cards, setCards] = useState(initialCards);
-  const [banners, setBanners] = useState(initialBanners);
+  const cards = initialCards;
+  const banners = initialBanners;
 
   // If no data, don't render
   if (!cards || cards.length === 0) {
@@ -51,7 +48,7 @@ export default function BottomTextCard({ initialCards = [], initialBanners = [] 
 
           {/* First Row - Banner Carousel */}
           <div className="col-12 col-md-4 mb-2">
-            <div className="position-relative overflow-hidden rounded-3 shadow-sm h-100" style={{ minHeight: 200 }}>
+            <div className="bottom-text-banner-frame position-relative overflow-hidden rounded-3 shadow-sm h-100">
               {banners.length > 0 ? (
                 <div id="bottomTextBannerCarousel" className="carousel slide h-100" data-bs-ride="carousel">
                   <div className="carousel-inner h-100">
@@ -65,11 +62,14 @@ export default function BottomTextCard({ initialCards = [], initialBanners = [] 
                             src={banner.photo_full_url?.path || banner.image || "/placeholder-banner.jpg"}
                             alt={banner.title || "Banner"}
                             className="w-100 h-100"
+                            width={480}
+                            height={260}
                             style={{
                               objectFit: "cover",
                               borderRadius: "0.5rem"
                             }}
                             loading="lazy"
+                            decoding="async"
                             onError={(e) => {
                               e.target.src = "/placeholder-banner.jpg";
                             }}

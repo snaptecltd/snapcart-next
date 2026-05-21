@@ -36,12 +36,17 @@ export default function ProductCard2({ product }) {
               <img
                 src={thumb}
                 alt={name}
+                width={100}
+                height={100}
                 style={{
                   maxWidth: "100%",
                   maxHeight: "100%",
+                  width: "auto",
+                  height: "auto",
                   objectFit: "contain",
                 }}
                 loading="lazy"
+                decoding="async"
               />
             ) : (
               <div className="border rounded-3 w-100 h-100" />

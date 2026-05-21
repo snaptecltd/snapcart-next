@@ -105,18 +105,22 @@ export default function ProductCard({ product }) {
 
       <Link href={href} className="text-decoration-none text-dark">
         <div className="p-3">
-          <div className="bg-white rounded-4 d-flex align-items-center justify-content-center max-h-200">
+          <div className="product-card-image-frame bg-white rounded-4 d-flex align-items-center justify-content-center">
             {thumb ? (
               <img
                 src={thumb}
                 alt={name}
+                width={220}
+                height={220}
                 style={{
                   maxWidth: "100%",
+                  maxHeight: "100%",
                   objectFit: "contain",
                   width: "90%",
+                  height: "auto",
                 }}
                 loading="lazy"
-                className="max-h-200"
+                decoding="async"
               />
             ) : (
               <div className="border rounded-3 w-100 h-100" />
@@ -124,7 +128,7 @@ export default function ProductCard({ product }) {
           </div>
 
           <div className="mt-3">
-            <div className="fw-semibold clamp-2" style={{ fontSize: 16 }}>
+            <div className="fw-semibold clamp-2" style={{ fontSize: 16, minHeight: 44 }}>
               {name}
             </div>
           </div>

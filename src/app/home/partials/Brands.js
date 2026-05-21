@@ -1,30 +1,18 @@
 // src/app/home/partials/Brands.js
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import Link from "next/link";
+import { useRef, useState } from "react";
 import SectionTitle from "@/components/html/SectionTitle";
 import ProductCard from "@/components/product/ProductCard";
 
 export default function Brands({ initialBrands = [] }) {
-  const [selectedBrandId, setSelectedBrandId] = useState(null);
-  const [brandImagesLoaded, setBrandImagesLoaded] = useState(false);
-  const [products, setProducts] = useState([]);
+  const firstBrand = initialBrands?.[0] || null;
+  const [selectedBrandId, setSelectedBrandId] = useState(firstBrand?.id ?? null);
+  const [products, setProducts] = useState(firstBrand?.brand_products || []);
 
   // Refs for horizontal scrollable sections
   const brandSliderRef = useRef(null);
   const productSliderRef = useRef(null);
-
-  // Set initial selected brand and products
-  useEffect(() => {
-    setBrandImagesLoaded(true);
-    if (initialBrands?.length && selectedBrandId === null) {
-      const firstBrandId = initialBrands[0]?.id;
-      setSelectedBrandId(firstBrandId);
-      const firstBrand = initialBrands.find(b => b.id === firstBrandId);
-      setProducts(firstBrand?.brand_products || []);
-    }
-  }, [initialBrands, selectedBrandId]);
 
   // Handle brand selection
   const handleBrandClick = (brandId) => {
@@ -110,10 +98,12 @@ export default function Brands({ initialBrands = [] }) {
                   }
                 }}
               >
-                {brandImagesLoaded && brand.image_full_url?.path && (
+                {brand.image_full_url?.path && (
                   <img
                     src={brand.image_full_url.path}
                     alt={brand.name}
+                    width={120}
+                    height={44}
                     style={{
                       width: "100%",
                       height: "100%",
