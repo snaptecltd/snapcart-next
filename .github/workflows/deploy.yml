@@ -1,0 +1,38 @@
+name: Deploy SnapCart Next.js
+
+on:
+  push:
+    branches:
+      - nsmotors
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to Webuzo Server
+        uses: appleboy/ssh-action@v1.0.3
+
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+
+          script: |
+            set -e
+
+            cd /home/snaptec/snapcart
+
+            git fetch origin nsmotors
+            git reset --hard origin/nsmotors
+
+            npm install
+
+            rm -rf .next
+
+            npm run build
+
+            fuser -k 30000/tcp || true
+
+            nohup npm run start > app.log 2>&1 &
