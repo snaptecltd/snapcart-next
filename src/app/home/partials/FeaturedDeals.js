@@ -1,29 +1,12 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import useSWR from "swr";
+import { useRef, useState } from "react";
 import ProductCard from "@/components/product/ProductCard";
 import SectionTitle from "@/components/html/SectionTitle";
-import { getFeaturedDealProducts } from "@/lib/api/global.service";
 
-export default function FeaturedDeals() {
-  const [deals, setDeals] = useState([]);
+export default function FeaturedDeals({ initialDeals = [] }) {
+  const [deals] = useState(initialDeals);
   const sliderRefs = useRef({}); // map of dealId -> DOM element
-
-  const { data, error, isLoading } = useSWR(
-    "featured-deal-products",
-    getFeaturedDealProducts,
-    {
-      revalidateOnFocus: false,
-      dedupingInterval: 1000 * 60 * 30,
-    }
-  );
-
-  useEffect(() => {
-    if (data) {
-      setDeals(Array.isArray(data) ? data : []);
-    }
-  }, [data]);
 
   const scrollByCards = (dealId, dir = 1) => {
     const el = sliderRefs.current[dealId];
@@ -32,8 +15,6 @@ export default function FeaturedDeals() {
     el.scrollBy({ left: amount, behavior: "smooth" });
   };
 
-  if (isLoading) return null;
-  if (error) return <div>Error fetching data</div>;
   if (!deals || deals.length === 0) return null;
 
   return (

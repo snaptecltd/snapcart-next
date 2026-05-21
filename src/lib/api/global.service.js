@@ -125,15 +125,37 @@ export async function getFeaturedProducts(forceRefresh = false) {
   );
 }
 
-// Regular functions for other products (no cache)
-export async function getBestSellingProducts() {
-  const res = await api.get(ENDPOINTS.PRODUCTS_BEST_SELLINGS);
-  return res.data;
+// ISR enabled functions for product tabs
+export async function getBestSellingProducts(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('best-selling-products');
+  }
+
+  return universalCache(
+    'best-selling-products',
+    async () => {
+      const res = await api.get(ENDPOINTS.PRODUCTS_BEST_SELLINGS);
+      return res.data;
+    },
+    ['best-selling-products', 'products'],
+    3600
+  );
 }
 
-export async function getTopRatedProducts() {
-  const res = await api.get(ENDPOINTS.PRODUCTS_TOP_RATED);
-  return res.data;
+export async function getTopRatedProducts(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('top-rated-products');
+  }
+
+  return universalCache(
+    'top-rated-products',
+    async () => {
+      const res = await api.get(ENDPOINTS.PRODUCTS_TOP_RATED);
+      return res.data;
+    },
+    ['top-rated-products', 'products'],
+    3600
+  );
 }
 
 // ISR enabled function for Deal of the Day
@@ -175,14 +197,36 @@ export async function getTelephoneCountryCodes() {
   return res.data;
 }
   
-export async function getFeaturedDealProducts() {
-  const res = await api.get(ENDPOINTS.PRODUCTS_FEATURE_DEAL_PRODUCTS);
-  return res.data;
+export async function getFeaturedDealProducts(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('featured-deal-products');
+  }
+
+  return universalCache(
+    'featured-deal-products',
+    async () => {
+      const res = await api.get(ENDPOINTS.PRODUCTS_FEATURE_DEAL_PRODUCTS);
+      return res.data;
+    },
+    ['featured-deal-products', 'products'],
+    3600
+  );
 }
   
-export async function getHomeBlockBanner() {
-  const res = await api.get(ENDPOINTS.HOME_BLOCK_BANNERS);
-  return res.data;
+export async function getHomeBlockBanner(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('home-block-banner');
+  }
+
+  return universalCache(
+    'home-block-banner',
+    async () => {
+      const res = await api.get(ENDPOINTS.HOME_BLOCK_BANNERS);
+      return res.data;
+    },
+    ['home-block-banner'],
+    3600
+  );
 }
 
 // ISR enabled function for Brands
@@ -244,9 +288,43 @@ export async function getFAQ() {
   return res.data;
 }
 
-export async function getBusinessPages() {
-  const res = await api.get(ENDPOINTS.BUSINESS_PAGES);
-  return res.data;
+export async function getBusinessPages(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('business-pages');
+  }
+
+  return universalCache(
+    'business-pages',
+    async () => {
+      const res = await api.get(ENDPOINTS.BUSINESS_PAGES);
+      return res.data;
+    },
+    ['business-pages', 'footer'],
+    3600
+  );
+}
+
+export async function getFooterData(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('footer');
+  }
+
+  return universalCache(
+    'footer-data',
+    async () => {
+      const [configResponse, pagesResponse] = await Promise.all([
+        api.get(ENDPOINTS.CONFIG),
+        api.get(ENDPOINTS.BUSINESS_PAGES),
+      ]);
+
+      return {
+        config: configResponse.data,
+        businessPages: pagesResponse.data,
+      };
+    },
+    ['footer', 'global-config', 'business-pages'],
+    3600
+  );
 }
 
 export async function submitPreOrder(data) {

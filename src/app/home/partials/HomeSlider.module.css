@@ -1,5 +1,22 @@
 /* src/app/home/partials/HomeSlider.module.css */
 
+.homeSliderMain {
+  aspect-ratio: 16 / 7;
+  min-height: 320px;
+  overflow: hidden;
+}
+
+.homeSliderSide {
+  aspect-ratio: 16 / 7;
+  min-height: 156px;
+  overflow: hidden;
+}
+
+.homeSliderMobileSide {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+
 .customCarouselControl {
   width: 2rem;
   height: 2rem;
@@ -30,6 +47,11 @@
 
 /* Mobile styles (up to 991px) */
 @media (max-width: 991px) {
+  .homeSliderMain {
+    aspect-ratio: 16 / 9;
+    min-height: 0;
+  }
+
   .customCarouselControl {
     width: 1.75rem;
     height: 1.75rem;

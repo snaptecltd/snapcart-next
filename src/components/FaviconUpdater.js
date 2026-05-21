@@ -1,17 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
-import useSWR from "swr";
-import { getGlobalConfig } from "@/lib/api/global.service";
 
-export default function FaviconUpdater() {
-  const { data: config } = useSWR('global-config', getGlobalConfig);
-  const pathname = usePathname();
+export default function FaviconUpdater({ faviconPath }) {
   const previousFaviconRef = useRef(null);
 
   useEffect(() => {
-    const faviconPath = config?.company_fav_icon?.path;
     if (!faviconPath) return;
 
     // Only update if favicon has changed
@@ -28,7 +22,7 @@ export default function FaviconUpdater() {
     }
 
     link.href = faviconPath + "?v=" + Date.now();
-  }, [config]);
+  }, [faviconPath]);
 
   return null;
 }

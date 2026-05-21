@@ -11,37 +11,22 @@ function Skeleton() {
   return (
     <div className="row g-3 mb-3 align-items-stretch">
       {/* LEFT: Skeleton Carousel */}
-      <div className="col-12 col-md-8 col-lg-8 p-0 d-flex">
+      <div className="col-12 col-lg-8 p-0 d-flex">
         <div
-          className="rounded-3 w-100"
-          style={{
-            aspectRatio: "16/7",
-            background: "#f3f3f3",
-            minHeight: 320,
-            height: "100%",
-          }}
+          className={`${styles.homeSliderMain} rounded-3 w-100`}
+          style={{ background: "#f3f3f3" }}
         />
       </div>
       {/* RIGHT: Skeleton Side Banners */}
-      <div className="col-12 col-md-4 col-lg-4 d-flex flex-column gap-3 justify-content-between" style={{ height: "100%" }}>
-        <div className="d-flex flex-column gap-3 h-100" style={{ height: "100%" }}>
+      <div className="col-12 col-lg-4 d-none d-lg-flex flex-column gap-3">
+        <div className="d-flex flex-column gap-3 h-100">
           <div
-            className="rounded-3 w-100 flex-fill"
-            style={{
-              aspectRatio: "16/7",
-              background: "#f3f3f3",
-              minHeight: 0,
-              height: "calc(50% - 0.75rem)",
-            }}
+            className={`${styles.homeSliderSide} rounded-3 w-100 flex-fill`}
+            style={{ background: "#f3f3f3" }}
           />
           <div
-            className="rounded-3 w-100 flex-fill"
-            style={{
-              aspectRatio: "16/7",
-              background: "#f3f3f3",
-              minHeight: 0,
-              height: "calc(50% - 0.75rem)",
-            }}
+            className={`${styles.homeSliderSide} rounded-3 w-100 flex-fill`}
+            style={{ background: "#f3f3f3" }}
           />
         </div>
       </div>
@@ -51,7 +36,6 @@ function Skeleton() {
 
 export default function HomeSlider({ initialData }) {
   const [isClient, setIsClient] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
   const [sliders] = useState(initialData?.sliders || []);
   const [sidebanners] = useState(initialData?.sidebanners || []);
   const carouselRef = useRef(null);
@@ -60,15 +44,7 @@ export default function HomeSlider({ initialData }) {
   // Initialize client-side state
   useEffect(() => {
     setIsClient(true);
-    checkMobile();
-    
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
   }, []);
-
-  const checkMobile = () => {
-    setIsMobile(window.innerWidth <= 991);
-  };
 
   // Initialize Bootstrap carousel only on client side
   useEffect(() => {
@@ -125,14 +101,14 @@ export default function HomeSlider({ initialData }) {
   }
 
   return (
-    <div className="row g-3 mb-3">
+    <div className="row g-3 mb-3 align-items-stretch">
       {/* LEFT: Carousel - Full width on mobile */}
-      <div className={`${isMobile ? 'col-12' : 'col-12 col-md-8 col-lg-8 p-0'}`}>
+      <div className="col-12 col-lg-8 p-0 d-flex">
         <div
           {...handlers}
           ref={carouselRef}
           id="homeCarousel"
-          className="carousel slide position-relative"
+          className={`${styles.homeSliderMain} carousel slide position-relative w-100`}
           data-bs-ride="carousel"
           style={{
             cursor: "grab",
@@ -157,7 +133,11 @@ export default function HomeSlider({ initialData }) {
                         objectFit: "cover",
                         display: "block",
                       }}
-                      loading="lazy"
+                      width={1280}
+                      height={560}
+                      loading={idx === 0 ? "eager" : "lazy"}
+                      fetchPriority={idx === 0 ? "high" : "auto"}
+                      decoding="async"
                       onError={(e) => {
                         e.target.src = "/slider1.webp";
                       }}
@@ -213,16 +193,16 @@ export default function HomeSlider({ initialData }) {
       </div>
 
       {/* RIGHT: Two Banners - Desktop */}
-      {!isMobile && sidebanners.length > 0 && (
-        <div className="col-12 col-md-4 col-lg-4 d-flex flex-column gap-3">
-          <div className="d-flex flex-row flex-md-column gap-3">          
+      {sidebanners.length > 0 && (
+        <div className="col-12 col-lg-4 d-none d-lg-flex flex-column gap-3">
+          <div className="d-flex flex-column gap-3 h-100">          
             {sidebanners.map((banner, idx) => (
               <Link 
                 href={banner.url || "/product/galaxy-watch"} 
-                className="flex-fill" 
+                className="flex-fill d-block" 
                 key={banner.id || idx}
               >
-                <div className="position-relative w-100 home-slider-banner">
+                <div className={`${styles.homeSliderSide} position-relative w-100 home-slider-banner`}>
                   <img
                     src={banner.photo_full_url?.path || banner.image || "/side1.webp"}
                     alt={banner.title || "Side Banner"}
@@ -230,11 +210,13 @@ export default function HomeSlider({ initialData }) {
                     style={{
                       width: "100%",
                       height: "100%",
-                      minHeight: "156px",
                       objectFit: "contain",
                       display: "block",
                     }}
+                    width={640}
+                    height={280}
                     loading="lazy"
+                    decoding="async"
                     onError={(e) => {
                       e.target.src = "/side1.webp";
                     }}
@@ -247,13 +229,13 @@ export default function HomeSlider({ initialData }) {
       )}
       
       {/* Mobile: Side banners below carousel */}
-      {isMobile && sidebanners.length > 0 && (
-        <div className="col-12 mt-3">
+      {sidebanners.length > 0 && (
+        <div className="col-12 d-lg-none mt-3">
           <div className="row g-3">
             {sidebanners.map((banner, idx) => (
               <div className="col-6" key={banner.id || idx}>
                 <Link href={banner.url || "/product/galaxy-watch"}>
-                  <div className="position-relative w-100">
+                  <div className={`${styles.homeSliderMobileSide} position-relative w-100`}>
                     <img
                       src={banner.photo_full_url?.path || banner.image || "/side1.webp"}
                       alt={banner.title || "Side Banner"}
@@ -265,7 +247,10 @@ export default function HomeSlider({ initialData }) {
                         objectFit: "cover",
                         display: "block",
                       }}
+                      width={640}
+                      height={360}
                       loading="lazy"
+                      decoding="async"
                       onError={(e) => {
                         e.target.src = "/side1.webp";
                       }}
