@@ -9,23 +9,23 @@ import styles from "./HomeSlider.module.css"; // Import CSS Module
 // Skeleton component for loading state
 function Skeleton() {
   return (
-    <div className="row g-3 mb-3 align-items-stretch">
+    <div className={styles.homeSliderLayout}>
       {/* LEFT: Skeleton Carousel */}
-      <div className="col-12 col-lg-8 p-0 d-flex">
+      <div className={styles.homeSliderMainColumn}>
         <div
-          className={`${styles.homeSliderMain} rounded-3 w-100`}
+          className={`${styles.homeSliderMain} w-100`}
           style={{ background: "#f3f3f3" }}
         />
       </div>
       {/* RIGHT: Skeleton Side Banners */}
-      <div className="col-12 col-lg-4 d-none d-lg-flex flex-column gap-3">
-        <div className="d-flex flex-column gap-3 h-100">
+      <div className={styles.homeSliderSideColumn}>
+        <div className={styles.homeSliderSideStack}>
           <div
-            className={`${styles.homeSliderSide} rounded-3 w-100 flex-fill`}
+            className={`${styles.homeSliderSide} w-100 flex-fill`}
             style={{ background: "#f3f3f3" }}
           />
           <div
-            className={`${styles.homeSliderSide} rounded-3 w-100 flex-fill`}
+            className={`${styles.homeSliderSide} w-100 flex-fill`}
             style={{ background: "#f3f3f3" }}
           />
         </div>
@@ -101,9 +101,9 @@ export default function HomeSlider({ initialData }) {
   }
 
   return (
-    <div className="row g-3 mb-3 align-items-stretch">
+    <div className={styles.homeSliderLayout}>
       {/* LEFT: Carousel - Full width on mobile */}
-      <div className="col-12 col-lg-8 p-0 d-flex">
+      <div className={styles.homeSliderMainColumn}>
         <div
           {...handlers}
           ref={carouselRef}
@@ -115,7 +115,7 @@ export default function HomeSlider({ initialData }) {
             userSelect: "none",
           }}
         >
-          <div className="carousel-inner rounded-3 h-100">
+          <div className="carousel-inner h-100">
             {sliders.map((slide, idx) => (
               <div
                 key={slide.id || idx}
@@ -126,7 +126,6 @@ export default function HomeSlider({ initialData }) {
                     <img
                       src={slide.photo_full_url?.path || slide.image || "/slider1.webp"}
                       alt={slide.title || "Banner"}
-                      className="rounded-3"
                       style={{
                         width: "100%",
                         height: "100%",
@@ -194,8 +193,8 @@ export default function HomeSlider({ initialData }) {
 
       {/* RIGHT: Two Banners - Desktop */}
       {sidebanners.length > 0 && (
-        <div className="col-12 col-lg-4 d-none d-lg-flex flex-column gap-3">
-          <div className="d-flex flex-column gap-3 h-100">          
+        <div className={styles.homeSliderSideColumn}>
+          <div className={styles.homeSliderSideStack}>          
             {sidebanners.map((banner, idx) => (
               <Link 
                 href={banner.url || "/product/galaxy-watch"} 
@@ -206,7 +205,7 @@ export default function HomeSlider({ initialData }) {
                   <img
                     src={banner.photo_full_url?.path || banner.image || "/side1.webp"}
                     alt={banner.title || "Side Banner"}
-                    className="rounded-3 object-fit-contain"
+                    className="object-fit-contain"
                     style={{
                       width: "100%",
                       height: "100%",
@@ -230,7 +229,7 @@ export default function HomeSlider({ initialData }) {
       
       {/* Mobile: Side banners below carousel */}
       {sidebanners.length > 0 && (
-        <div className="col-12 d-lg-none mt-3">
+        <div className={styles.homeSliderMobileBanners}>
           <div className="row g-3">
             {sidebanners.map((banner, idx) => (
               <div className="col-6" key={banner.id || idx}>
@@ -239,7 +238,6 @@ export default function HomeSlider({ initialData }) {
                     <img
                       src={banner.photo_full_url?.path || banner.image || "/side1.webp"}
                       alt={banner.title || "Side Banner"}
-                      className="rounded-3"
                       style={{
                         width: "100%",
                         height: "auto",

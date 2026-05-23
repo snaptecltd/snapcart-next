@@ -1,20 +1,58 @@
 /* src/app/home/partials/HomeSlider.module.css */
 
+.homeSliderLayout {
+  --home-slider-gap: 1rem;
+  --home-slider-radius: 0.5rem;
+  display: grid;
+  gap: var(--home-slider-gap);
+  grid-template-columns: 1fr;
+  margin-bottom: 1rem;
+}
+
+.homeSliderMainColumn {
+  display: flex;
+  min-width: 0;
+}
+
+.homeSliderSideColumn {
+  display: none;
+  min-width: 0;
+}
+
+.homeSliderSideStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--home-slider-gap);
+  height: 100%;
+  width: 100%;
+}
+
+.homeSliderMobileBanners {
+  display: block;
+}
+
 .homeSliderMain {
-  aspect-ratio: 16 / 7;
   min-height: 320px;
   overflow: hidden;
+  border-radius: var(--home-slider-radius);
 }
 
 .homeSliderSide {
-  aspect-ratio: 16 / 7;
   min-height: 156px;
   overflow: hidden;
+  border-radius: var(--home-slider-radius);
 }
 
 .homeSliderMobileSide {
   aspect-ratio: 16 / 9;
   overflow: hidden;
+  border-radius: var(--home-slider-radius);
+}
+
+.homeSliderMain img,
+.homeSliderSide img,
+.homeSliderMobileSide img {
+  border-radius: inherit;
 }
 
 .customCarouselControl {
@@ -43,6 +81,21 @@
 
 :global(.carousel-control-next) {
   right: 16px;
+}
+
+@media (min-width: 992px) {
+  .homeSliderLayout {
+    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+    align-items: stretch;
+  }
+
+  .homeSliderSideColumn {
+    display: flex;
+  }
+
+  .homeSliderMobileBanners {
+    display: none;
+  }
 }
 
 /* Mobile styles (up to 991px) */
