@@ -1,0 +1,34 @@
+name: Deploy RSM Next.js
+
+on:
+  push:
+    branches:
+      - rsm-international
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to Webuzo VPS
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.RSM_SSH_HOST }}
+          username: ${{ secrets.RSM_SSH_USER }}
+          key: ${{ secrets.RSM_SSH_PRIVATE_KEY }}
+          port: ${{ secrets.RSM_SSH_PORT }}
+          script: |
+            set -e
+
+            cd /home/rsmcom/snapcart-frontend
+
+            git fetch origin rsm-international
+            git reset --hard origin/rsm-international
+
+            npm install
+
+            rm -rf .next
+            npm run build
+
+            fuser -k 30000/tcp || true
+            nohup npm run start -- -p 30000 > app.log 2>&1 &
