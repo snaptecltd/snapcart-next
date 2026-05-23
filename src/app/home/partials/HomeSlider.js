@@ -121,7 +121,7 @@ export default function HomeSlider({ initialData }) {
                 key={slide.id || idx}
                 className={`carousel-item${idx === 0 ? " active" : ""} h-100`}
               >
-                <Link href={slide.link || "/"} className="d-block h-100">
+                <Link href={slide.url || "/"} className="d-block h-100">
                   <div className="position-relative w-100 h-100">
                     <img
                       src={slide.photo_full_url?.path || slide.image || "/slider1.webp"}
