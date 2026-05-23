@@ -135,13 +135,11 @@ body {
 }
 
 .deal-banner-frame {
-  aspect-ratio: 16 / 9;
   min-height: 355px;
   height: 100%;
 }
 
 .bottom-text-banner-frame {
-  aspect-ratio: 16 / 9;
   min-height: 200px;
 }
 
