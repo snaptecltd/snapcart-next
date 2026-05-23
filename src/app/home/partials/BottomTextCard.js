@@ -57,7 +57,7 @@ export default function BottomTextCard({ initialCards = [], initialBanners = [] 
                         className={`carousel-item h-100${idx === 0 ? " active" : ""}`}
                         key={banner.id || idx}
                       >
-                        <a href={banner.url || "#"} target="_blank" rel="noopener noreferrer" className="d-block h-100">
+                        <a href={banner.url || "#"} rel="noopener noreferrer" className="d-block h-100">
                           <img
                             src={banner.photo_full_url?.path || banner.image || "/placeholder-banner.jpg"}
                             alt={banner.title || "Banner"}
