@@ -28,14 +28,14 @@ jobs:
             git fetch origin rsm-international
             git reset --hard origin/rsm-international
 
-            echo "Installing dependencies..."
             npm install
 
-            echo "Building project..."
+            rm -rf .next
+
             npm run build
 
-            echo "Restarting app..."
-            pm2 restart snapcart-frontend || pm2 start npm --name snapcart-frontend -- start
-            pm2 save
+            fuser -k 30000/tcp || true
+
+            nohup npm run start > app.log 2>&1 &
 
             echo "Deployment completed successfully."
