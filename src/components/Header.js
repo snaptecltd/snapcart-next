@@ -310,7 +310,8 @@ export default function Header({ initialCategories = [], initialConfig = null })
                   href="/offers"
                   className={`d-flex text-decoration-none ${styles.nav_link} ${styles.nav_link_offers}`}
                 >
-                  📢Offers
+                  <i className="fas fa-bullhorn me-1" aria-hidden="true"></i>
+                  Offers
                 </Link>
 
                 <Link

@@ -1,5 +1,5 @@
 // src/app/api/revalidate/route.js
-import { revalidateTag } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { NextResponse } from 'next/server';
 
 // Helper function to create CORS headers (dynamic origin)
@@ -58,6 +58,26 @@ function getMemoryCacheStats() {
 const isVercel = process.env.VERCEL === '1';
 const isProduction = process.env.NODE_ENV === 'production';
 
+const splitInput = (value) => {
+  if (!value) return [];
+  if (Array.isArray(value)) {
+    return value.flatMap(splitInput);
+  }
+
+  return String(value)
+    .split(',')
+    .map(item => item.trim())
+    .filter(Boolean);
+};
+
+const normalizePath = (path) => {
+  const value = String(path || '').trim();
+  if (!value) return '';
+  return value.startsWith('/') ? value : `/${value}`;
+};
+
+const uniqueValues = (values) => Array.from(new Set(values.filter(Boolean)));
+
 // Handle OPTIONS request for CORS preflight
 export async function OPTIONS(request) {
   const corsHeaders = getCorsHeaders(request);
@@ -73,48 +93,53 @@ export async function POST(request) {
   
   try {
     const { searchParams } = new URL(request.url);
-    let tag = searchParams.get('tag');
+    let tags = splitInput(searchParams.get('tag'));
+    let paths = splitInput(searchParams.get('path')).map(normalizePath);
 
-    // Check request body for tag
-    if (!tag) {
-      const contentType = request.headers.get('content-type') || '';
-      
-      if (contentType.includes('application/json')) {
-        const body = await request.json().catch(() => ({}));
-        tag = body?.tag;
-      } else if (contentType.includes('application/x-www-form-urlencoded')) {
-        const formData = await request.formData();
-        tag = formData.get('tag');
-      }
+    const contentType = request.headers.get('content-type') || '';
+
+    if (contentType.includes('application/json')) {
+      const body = await request.json().catch(() => ({}));
+      tags = tags.concat(splitInput(body?.tag), splitInput(body?.tags));
+      paths = paths.concat(splitInput(body?.path), splitInput(body?.paths).map(normalizePath));
+    } else if (contentType.includes('application/x-www-form-urlencoded')) {
+      const formData = await request.formData();
+      tags = tags.concat(splitInput(formData.get('tag')), splitInput(formData.get('tags')));
+      paths = paths.concat(splitInput(formData.get('path')), splitInput(formData.get('paths')).map(normalizePath));
     }
+
+    tags = uniqueValues(tags);
+    paths = uniqueValues(paths.map(normalizePath));
     
-    if (!tag) {
+    if (!tags.length && !paths.length) {
       return NextResponse.json(
         { 
-          error: 'Tag parameter is required',
-          message: 'Please provide tag in query string or request body',
-          example: '?tag=nav-categories or {"tag": "nav-categories"}'
+          error: 'Tag or path parameter is required',
+          message: 'Please provide tag/path in query string or request body',
+          example: '?tag=products,product-mySlug&path=/product/mySlug'
         },
         { status: 400, headers: corsHeaders }
       );
     }
-    
-    // Support multiple tags (comma separated)
-    const tags = tag.split(',').map(t => t.trim().toLowerCase());
-    
+
     console.log(`[REVALIDATION START] Environment: ${isVercel ? 'Vercel' : 'VPS/Shared'}`);
-    console.log(`[REVALIDATION START] Clearing cache for tags: ${tags.join(', ')}`);
+    console.log(`[REVALIDATION START] Clearing cache for tags: ${tags.join(', ') || 'none'}`);
+    console.log(`[REVALIDATION START] Clearing cache for paths: ${paths.join(', ') || 'none'}`);
     
     const results = [];
     
     for (const singleTag of tags) {
       let clearedEntries = 0;
+      let success = true;
+      let errorMessage = null;
       
       // 1. Clear Next.js built-in cache (works on Vercel and VPS)
       try {
-        revalidateTag(singleTag);
+        revalidateTag(singleTag, { expire: 0 });
         console.log(`[Next.js Cache] Revalidated tag: ${singleTag}`);
       } catch (error) {
+        success = false;
+        errorMessage = error.message;
         console.log(`[Next.js Cache] Error for ${singleTag}: ${error.message}`);
       }
       
@@ -133,7 +158,28 @@ export async function POST(request) {
       results.push({
         tag: singleTag,
         clearedEntries: clearedEntries,
-        success: true
+        success,
+        error: errorMessage
+      });
+    }
+
+    for (const singlePath of paths) {
+      let success = true;
+      let errorMessage = null;
+
+      try {
+        revalidatePath(singlePath);
+        console.log(`[Next.js Cache] Revalidated path: ${singlePath}`);
+      } catch (error) {
+        success = false;
+        errorMessage = error.message;
+        console.log(`[Next.js Cache] Error for path ${singlePath}: ${error.message}`);
+      }
+
+      results.push({
+        path: singlePath,
+        success,
+        error: errorMessage
       });
     }
     
@@ -151,12 +197,11 @@ export async function POST(request) {
 
     return NextResponse.json({
       success: true,
-      message: tags.length === 1 
-        ? `Cache cleared for tag: ${tags[0]}`
-        : `Cache cleared for ${tags.length} tags: ${tags.join(', ')}`,
+      message: `Cache revalidation requested for ${tags.length} tag(s) and ${paths.length} path(s)`,
       revalidated: true,
       now: Date.now(),
       tags: tags,
+      paths: paths,
       results: results,
       environment: isVercel ? 'vercel' : 'vps-shared',
       cacheStats: stats,
@@ -181,6 +226,7 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const action = searchParams.get('action');
   const tag = searchParams.get('tag');
+  const path = searchParams.get('path');
   
   // Health check endpoint
   if (action === 'health') {
@@ -250,26 +296,42 @@ export async function GET(request) {
     }, { headers: corsHeaders });
   }
   
-  // Simple revalidation by tag (GET method)
-  if (tag) {
-    const tags = tag.split(',').map(t => t.trim().toLowerCase());
+  // Simple revalidation by tag/path (GET method)
+  if (tag || path) {
+    const tags = uniqueValues(splitInput(tag));
+    const paths = uniqueValues(splitInput(path).map(normalizePath));
+    const results = [];
     
     for (const singleTag of tags) {
       try {
-        revalidateTag(singleTag);
+        revalidateTag(singleTag, { expire: 0 });
         if (!isVercel) {
           clearMemoryCacheByTag(singleTag);
         }
+        results.push({ tag: singleTag, success: true });
       } catch (error) {
         console.error(`Failed to revalidate ${singleTag}:`, error);
+        results.push({ tag: singleTag, success: false, error: error.message });
+      }
+    }
+
+    for (const singlePath of paths) {
+      try {
+        revalidatePath(singlePath);
+        results.push({ path: singlePath, success: true });
+      } catch (error) {
+        console.error(`Failed to revalidate path ${singlePath}:`, error);
+        results.push({ path: singlePath, success: false, error: error.message });
       }
     }
     
     return NextResponse.json({
       success: true,
-      message: `Revalidated ${tags.join(', ')}`,
+      message: `Revalidated ${tags.length} tag(s) and ${paths.length} path(s)`,
       revalidated: true,
       tags: tags,
+      paths: paths,
+      results: results,
       timestamp: Date.now(),
     }, { headers: corsHeaders });
   }
@@ -278,13 +340,13 @@ export async function GET(request) {
   return NextResponse.json({
     message: 'Revalidation API endpoint',
     usage: {
-      post: 'POST /api/revalidate?tag=nav-categories',
-      get: 'GET /api/revalidate?tag=nav-categories',
+      post: 'POST /api/revalidate?tag=products&path=/product/product-slug',
+      get: 'GET /api/revalidate?tag=products&path=/product/product-slug',
       stats: 'GET /api/revalidate?action=stats',
       health: 'GET /api/revalidate?action=health',
       tags: 'GET /api/revalidate?action=tags',
     },
-    example: '/api/revalidate?tag=nav-categories,global-config',
+    example: '/api/revalidate?tag=products,product-mySlug&path=/product/mySlug',
     environment: isVercel ? 'vercel' : 'vps-shared',
   }, { headers: corsHeaders });
 }
