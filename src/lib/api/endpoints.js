@@ -4,6 +4,7 @@ const { PREFIX } = API_CONFIG;
 
 export const ENDPOINTS = {
   GET_GUEST_ID: `${PREFIX}/get-guest-id`,
+  VISITOR_TRACK: `${PREFIX}/visitors/track`,
   GET_MAIN_BANNERS: `${PREFIX}/get-main-banners`,
   NAV_CATEGORIES: `${PREFIX}/nav-categories`,
   CONFIG: `${PREFIX}/config`,
