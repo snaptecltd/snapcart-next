@@ -40,6 +40,13 @@ export async function getGuestId() {
   return res.data;
 }
 
+export async function trackVisitor(payload) {
+  const res = await api.post(ENDPOINTS.VISITOR_TRACK, payload, {
+    timeout: 5000,
+  });
+  return res.data;
+}
+
 // ISR enabled functions using universal cache
 export async function getNavCategories(forceRefresh = false) {
   if (forceRefresh) {

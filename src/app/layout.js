@@ -15,6 +15,7 @@ import GuestInit from "./GuestInit";
 import MarketingScripts from "@/components/MarketingScripts";
 import { getSeoMetadata } from "@/lib/api/seo.service";
 import TopLoader from "@/components/TopLoader";
+import VisitorTracker from "@/components/VisitorTracker";
 
 // ✅ Next.js optimized font loading
 const inter = Inter({
@@ -57,6 +58,7 @@ export default function RootLayout({ children }) {
           <HeaderWrapper />
           <RevalidationTrigger /> {/* trigger cache revalidation */}
           <GuestInit />
+          <VisitorTracker />
           {children}
           <ToastContainer position="top-right" autoClose={3000} />
           <Footer />
