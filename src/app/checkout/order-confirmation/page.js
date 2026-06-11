@@ -1,32 +1,26 @@
 // app/checkout/order-confirmation/page.js
 "use client";
-import { useEffect, useState, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "react-toastify";
 
 function OrderConfirmationContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const [orderIds, setOrderIds] = useState([]);
-  const [orderDetails, setOrderDetails] = useState(null);
+  const orderIdsParam = searchParams.get("order_ids");
+  const paymentStatus = searchParams.get("payment_status") || "placed";
+  const orderIds = orderIdsParam ? orderIdsParam.split(",").filter(Boolean) : [];
 
   useEffect(() => {
-    const orderIdsParam = searchParams.get("order_ids");
     if (orderIdsParam) {
       const ids = orderIdsParam.split(",");
-      setOrderIds(ids);
-      toast.success(`Order placed successfully! Order ID: ${ids.join(", ")}`);
-    } else {
-      // If no order IDs in URL, check localStorage
-      const pendingOrder = localStorage.getItem("pending_order_data");
-      if (pendingOrder) {
-        const orderData = JSON.parse(pendingOrder);
-        toast.success("Payment successful! Order is being processed.");
-        localStorage.removeItem("pending_order_data");
+      if (["failed", "canceled", "cancelled"].includes(paymentStatus)) {
+        toast.info(`Order placed, but payment is not completed. Order ID: ${ids.join(", ")}`);
+      } else {
+        toast.success(`Order placed successfully! Order ID: ${ids.join(", ")}`);
       }
     }
-  }, [searchParams]);
+  }, [orderIdsParam, paymentStatus]);
 
   return (
     <div className="container py-5">
@@ -34,18 +28,25 @@ function OrderConfirmationContent() {
         <div className="col-md-8">
           <div className="card text-center">
             <div className="card-body py-5">
-              <div className="text-success mb-3" style={{ fontSize: "4rem" }}>
-                <i className="fas fa-check-circle"></i>
+              <div
+                className={`${["failed", "canceled", "cancelled"].includes(paymentStatus) ? "text-warning" : "text-success"} mb-3`}
+                style={{ fontSize: "4rem" }}
+              >
+                <i className={`fas ${["failed", "canceled", "cancelled"].includes(paymentStatus) ? "fa-exclamation-circle" : "fa-check-circle"}`}></i>
               </div>
-              <h3>Order Confirmed!</h3>
-              <p className="text-muted">Thank you for your purchase.</p>
+              <h3>{["failed", "canceled", "cancelled"].includes(paymentStatus) ? "Order Placed, Payment Not Completed" : "Order Confirmed!"}</h3>
+              <p className="text-muted">
+                {["failed", "canceled", "cancelled"].includes(paymentStatus)
+                  ? "Your order was created with pending payment status."
+                  : "Thank you for your purchase."}
+              </p>
               
               {orderIds.length > 0 && (
                 <div className="alert alert-success mt-3">
                   <h5 className="alert-heading">Order Details</h5>
                   <hr />
                   <p className="mb-1"><strong>Order ID(s):</strong> {orderIds.join(", ")}</p>
-                  <p className="mb-1"><strong>Status:</strong> Processing</p>
+                  <p className="mb-1"><strong>Status:</strong> {["failed", "canceled", "cancelled"].includes(paymentStatus) ? "Payment Not Completed" : "Processing"}</p>
                   <p className="mb-0">
                     You will receive a confirmation email shortly.
                   </p>
