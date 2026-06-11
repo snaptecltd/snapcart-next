@@ -95,11 +95,11 @@ function CallbackContent() {
         }
 
         if (isFailed) {
-          setStatus("failed");
+          setStatus("canceled");
           setError("Payment failed. Your order was placed but payment is not completed.");
           clearCheckoutData();
           setTimeout(() => {
-            router.push(`/checkout/order-confirmation?order_ids=${resolvedOrderIds.join(",")}&payment_status=failed`);
+            router.push(`/checkout/order-confirmation?order_ids=${resolvedOrderIds.join(",")}&payment_status=canceled`);
           }, 3500);
           return;
         }
