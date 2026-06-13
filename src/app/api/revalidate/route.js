@@ -268,6 +268,7 @@ export async function GET(request) {
       'footer',
       'business-pages',
       'main-banners',
+      'marketing-popup-banner',
       'home-block-banner',
       'company-liabilities',
       'featured-products',

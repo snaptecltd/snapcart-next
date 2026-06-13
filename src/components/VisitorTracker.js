@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { trackVisitor } from "@/lib/api/global.service";
+import { getOrSetTabEntryPath } from "@/lib/session/tab-entry";
 
 function getProductSlug(pathname) {
   const match = pathname.match(/^\/product\/([^/?#]+)/);
@@ -15,6 +16,8 @@ export default function VisitorTracker() {
 
   useEffect(() => {
     if (!pathname || typeof window === "undefined") return;
+
+    getOrSetTabEntryPath(pathname);
 
     const path = `${pathname}${window.location.search || ""}`;
     if (lastTracked.current === path) return;

@@ -6,6 +6,7 @@ export const ENDPOINTS = {
   GET_GUEST_ID: `${PREFIX}/get-guest-id`,
   VISITOR_TRACK: `${PREFIX}/visitors/track`,
   GET_MAIN_BANNERS: `${PREFIX}/get-main-banners`,
+  GET_MARKETING_POPUP_BANNER: `${PREFIX}/get-marketing-popup-banner`,
   NAV_CATEGORIES: `${PREFIX}/nav-categories`,
   CONFIG: `${PREFIX}/config`,
   COMPANY_LIABILITIES: `${PREFIX}/company-reliability`,
