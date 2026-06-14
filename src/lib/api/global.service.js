@@ -96,6 +96,22 @@ export async function getMainBanners(forceRefresh = false) {
   );
 }
 
+export async function getMarketingPopupBanner(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('marketing-popup-banner');
+  }
+
+  return universalCache(
+    'marketing-popup-banner',
+    async () => {
+      const res = await api.get(ENDPOINTS.GET_MARKETING_POPUP_BANNER);
+      return res.data;
+    },
+    ['marketing-popup-banner'],
+    3600
+  );
+}
+
 /* =========================
    ISR enabled function for COMPANY LIABILITES
 ========================= */
