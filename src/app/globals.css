@@ -143,6 +143,57 @@ body {
   min-height: 200px;
 }
 
+.marketing-popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1080;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.62);
+}
+
+.marketing-popup-dialog {
+  position: relative;
+  max-width: min(720px, 92vw);
+  max-height: 88vh;
+  overflow: visible;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.28);
+}
+
+.marketing-popup-close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  color: #111827;
+  background: #ffffff;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.24);
+}
+
+.marketing-popup-link {
+  display: block;
+}
+
+.marketing-popup-image {
+  display: block;
+  width: auto;
+  max-width: min(720px, 92vw);
+  max-height: 84vh;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
 @media (max-width: 767.98px) {
   .home-category-mobile-extra {
     display: none;
@@ -160,6 +211,20 @@ body {
 
   .deal-banner-frame {
     min-height: 220px;
+  }
+
+  .marketing-popup-backdrop {
+    padding: 16px;
+  }
+
+  .marketing-popup-close {
+    top: 8px;
+    right: 8px;
+  }
+
+  .marketing-popup-image {
+    max-width: calc(100vw - 32px);
+    max-height: 80vh;
   }
 }
 

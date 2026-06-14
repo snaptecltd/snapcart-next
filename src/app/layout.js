@@ -1,4 +1,5 @@
 import { Inter } from 'next/font/google';
+import Script from "next/script";
 import "bootstrap/dist/css/bootstrap.min.css";
 import BootstrapClient from "@/components/BootstrapClient";
 import "@fortawesome/fontawesome-free/css/all.min.css";
@@ -16,6 +17,75 @@ import MarketingScripts from "@/components/MarketingScripts";
 import { getSeoMetadata } from "@/lib/api/seo.service";
 import TopLoader from "@/components/TopLoader";
 import VisitorTracker from "@/components/VisitorTracker";
+import MarketingOfferPopup from "./home/partials/MarketingOfferPopup";
+
+const tabEntryBootstrapScript = `
+(function () {
+  var entryKey = "snapcart_tab_entry_path";
+  var prefix = "snapcart_tab_state:";
+
+  function hasTabState() {
+    return typeof window.name === "string" && window.name.indexOf(prefix) === 0;
+  }
+
+  function readState() {
+    try {
+      return hasTabState() ? JSON.parse(window.name.slice(prefix.length)) || {} : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function writeState(state) {
+    try {
+      window.name = prefix + JSON.stringify(state);
+    } catch (e) {}
+  }
+
+  function getStoredEntry() {
+    try {
+      return window.sessionStorage ? window.sessionStorage.getItem(entryKey) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function setStoredEntry(value) {
+    try {
+      if (window.sessionStorage) {
+        window.sessionStorage.setItem(entryKey, value);
+      }
+    } catch (e) {}
+  }
+
+  var currentPath = window.location.pathname || "/";
+  var state = readState();
+  var storedEntry = state[entryKey] || getStoredEntry();
+  var isFreshContext = !window.history || window.history.length <= 1;
+  var hasSameOriginReferrer = false;
+
+  try {
+    hasSameOriginReferrer = Boolean(document.referrer) && new URL(document.referrer).origin === window.location.origin;
+  } catch (e) {}
+
+  if (
+    !hasTabState() ||
+    (isFreshContext && storedEntry && storedEntry !== currentPath) ||
+    (currentPath === "/" && !hasSameOriginReferrer && storedEntry !== currentPath)
+  ) {
+    state[entryKey] = currentPath;
+    writeState(state);
+    setStoredEntry(currentPath);
+    return;
+  }
+
+  if (!storedEntry) {
+    state[entryKey] = currentPath;
+    writeState(state);
+    setStoredEntry(currentPath);
+  }
+})();
+`;
 
 // ✅ Next.js optimized font loading
 const inter = Inter({
@@ -50,6 +120,9 @@ export default function RootLayout({ children }) {
         /> */}
       </head>
       <body  className={inter.className}>
+        <Script id="snapcart-tab-entry" strategy="beforeInteractive">
+          {tabEntryBootstrapScript}
+        </Script>
         <TopLoader />
         <MarketingScripts />
         <BootstrapClient />
@@ -59,6 +132,7 @@ export default function RootLayout({ children }) {
           <RevalidationTrigger /> {/* trigger cache revalidation */}
           <GuestInit />
           <VisitorTracker />
+          <MarketingOfferPopup />
           {children}
           <ToastContainer position="top-right" autoClose={3000} />
           <Footer />
