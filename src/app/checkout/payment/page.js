@@ -81,6 +81,19 @@ export default function PaymentPage() {
     }
     return "";
   };
+
+  const getGuestAccountPayload = () => {
+    if (typeof window === "undefined" || getTokenFromLocalStorage()) {
+      return {};
+    }
+
+    const shouldCreateAccount = localStorage.getItem("snapcart_guest_create_account") === "1";
+    const password = localStorage.getItem("snapcart_guest_password") || "";
+
+    return shouldCreateAccount
+      ? { is_check_create_account: 1, password }
+      : {};
+  };
   
   // checkout/payment/page.js - handlePlaceOrder function
   const handlePlaceOrder = async () => {
@@ -120,6 +133,7 @@ export default function PaymentPage() {
         shipping_method_id: shippingMethodId,
         address_id: shippingId,
         billing_address_id: sameAsShipping ? shippingId : billingId,
+        ...getGuestAccountPayload(),
       };
 
       // Case 1: Cash on Delivery
@@ -189,11 +203,22 @@ export default function PaymentPage() {
       
       // Case 3: SSLCommerz (Digital Payment)
       else if (paymentMethod === "ssl_commerz") {
-        console.log("Initiating SSLCommerz payment");
-        
-        // Store all order data for later use
-        const pendingOrderData = {
+        console.log("Creating pending SSLCommerz order");
+
+        const orderResponse = await placeOrderWithDigitalPayment({
           ...commonOrderData,
+          payment_method: "ssl_commerz",
+        });
+
+        if (!orderResponse?.order_ids?.length) {
+          throw new Error(orderResponse?.message || "Failed to create pending order");
+        }
+
+        const safePendingOrderData = { ...commonOrderData };
+        delete safePendingOrderData.password;
+        const pendingOrderData = {
+          ...safePendingOrderData,
+          order_ids: orderResponse.order_ids,
           customer_info: {
             name: shippingAddress.contact_person_name || "Customer",
             email: shippingAddress.email || "customer@example.com",
@@ -207,16 +232,14 @@ export default function PaymentPage() {
 
         // Prepare payment data
         const paymentData = {
-          order_id: "TXN_" + Date.now(),
+          order_ids: orderResponse.order_ids,
           amount: cartSummary.total,
           currency: "BDT",
           customer_name: shippingAddress.contact_person_name || "Customer",
           customer_email: shippingAddress.email || "customer@example.com",
           customer_phone: shippingAddress.phone || "01XXXXXXXXX",
-          // Include all order data
-          ...commonOrderData,
           guest_id: getGuestIdFromLocalStorage(),
-          token: getTokenFromLocalStorage()
+          token: getTokenFromLocalStorage(),
         };
 
         console.log("Payment data:", paymentData);
@@ -225,6 +248,11 @@ export default function PaymentPage() {
           const sslResponse = await initiateSSLCommerzPayment(paymentData);
           
           if (sslResponse && sslResponse.payment_url) {
+            localStorage.setItem("pending_order_data", JSON.stringify({
+              ...pendingOrderData,
+              transaction_id: sslResponse.transaction_id,
+              order_ids: sslResponse.order_ids || orderResponse.order_ids,
+            }));
             console.log("Redirecting to SSLCommerz:", sslResponse.payment_url);
             window.location.href = sslResponse.payment_url;
           } else {
@@ -259,7 +287,9 @@ const clearCheckoutLocalStorage = () => {
     "snapcart_cart_total",
     "snapcart_checkout_shipping_address",
     "snapcart_checkout_billing_address",
-    "pending_order_data"
+    "pending_order_data",
+    "snapcart_guest_create_account",
+    "snapcart_guest_password"
   ];
   
   keys.forEach(key => localStorage.removeItem(key));

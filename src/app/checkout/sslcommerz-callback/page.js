@@ -5,150 +5,120 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-toastify";
 import { verifyAndCompleteSSLCommerzOrder } from "@/lib/api/global.service";
 
+function parseOrderIds(value, fallback = []) {
+  if (Array.isArray(value)) {
+    return value.map(String).filter(Boolean);
+  }
+
+  if (typeof value === "string" && value.trim()) {
+    return value.split(",").map((id) => id.trim()).filter(Boolean);
+  }
+
+  return fallback.map(String).filter(Boolean);
+}
+
+function getPendingOrderData() {
+  try {
+    return JSON.parse(localStorage.getItem("pending_order_data") || "{}");
+  } catch {
+    return {};
+  }
+}
+
 function CallbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [status, setStatus] = useState("processing");
-  const [orderDetails, setOrderDetails] = useState(null);
+  const [orderIds, setOrderIds] = useState([]);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     const processPaymentCallback = async () => {
       try {
-        // Get all URL parameters
         const params = {};
         searchParams.forEach((value, key) => {
           params[key] = value;
         });
-        
-        console.log("URL Parameters received:", params);
 
-        // Check if we have transaction data
-        const transactionId = params.tran_id;
-        const statusParam = params.status;
-        const bankTranId = params.bank_tran_id;
-        const amount = params.amount;
+        const pendingOrderData = getPendingOrderData();
+        const resolvedOrderIds = parseOrderIds(params.order_ids, pendingOrderData.order_ids || []);
+        const statusParam = String(params.status || "").toLowerCase();
+        const isSuccess = ["success", "valid", "validated"].includes(statusParam);
+        const isFailed = ["failed", "fail", "error"].includes(statusParam);
+        const isCanceled = ["canceled", "cancelled", "cancel"].includes(statusParam);
 
-        // If no transaction ID, check if we're in the middle of processing
-        if (!transactionId) {
-          // Maybe we're still waiting for redirect
-          console.log("No transaction ID yet, waiting...");
+        setOrderIds(resolvedOrderIds);
+
+        if (!statusParam && !params.tran_id) {
           return;
         }
 
-        console.log("Processing payment:", { transactionId, statusParam, bankTranId, amount });
-
-        if (statusParam === "VALID" || statusParam === "success") {
+        if (["valid", "validated"].includes(statusParam)) {
           setStatus("verifying");
-          
-          // Get pending order data
-          const pendingOrderDataStr = localStorage.getItem("pending_order_data");
-          
-          if (!pendingOrderDataStr) {
-            console.error("No pending order data found");
-            setStatus("failed");
-            setError("Order data not found");
-            setTimeout(() => router.push("/cart"), 3000);
-            return;
+          const response = await verifyAndCompleteSSLCommerzOrder({
+            ...params,
+            order_ids: resolvedOrderIds,
+          });
+
+          if (!response?.order_ids?.length) {
+            throw new Error(response?.message || "Payment verification failed");
           }
 
-          const pendingOrderData = JSON.parse(pendingOrderDataStr);
-          
-          // Prepare verification data
-          const verificationData = {
-            status: "VALID",
-            tran_id: transactionId,
-            bank_tran_id: bankTranId,
-            amount: amount || pendingOrderData.amount,
-            currency: params.currency || "BDT",
-            coupon_code: pendingOrderData.coupon_code || "",
-            order_note: pendingOrderData.order_note || "",
-            shipping_method_id: pendingOrderData.shipping_method_id,
-            address_id: pendingOrderData.address_id,
-            billing_address_id: pendingOrderData.billing_address_id,
-            customer_name: pendingOrderData.customer_info?.name || "Customer",
-            customer_email: pendingOrderData.customer_info?.email || "customer@example.com",
-            customer_phone: pendingOrderData.customer_info?.phone || "01XXXXXXXXX",
-            guest_id: pendingOrderData.guest_id,
-          };
+          setOrderIds(response.order_ids.map(String));
+          setStatus("success");
+          clearCheckoutData();
+          toast.success("Payment successful!");
+          setTimeout(() => {
+            router.push(`/checkout/order-confirmation?order_ids=${response.order_ids.join(",")}&payment_status=paid`);
+          }, 2500);
+          return;
+        }
 
-          console.log("Sending verification data:", verificationData);
+        if (isSuccess) {
+          setStatus("success");
+          clearCheckoutData();
+          toast.success("Payment successful!");
+          setTimeout(() => {
+            router.push(`/checkout/order-confirmation?order_ids=${resolvedOrderIds.join(",")}&payment_status=paid`);
+          }, 2500);
+          return;
+        }
 
-          // Call your backend to verify and create order
-          const response = await verifyAndCompleteSSLCommerzOrder(verificationData);
-          
-          if (response && response.order_ids) {
-            setStatus("success");
-            setOrderDetails(response);
-            
-            // Clear all checkout data
-            clearCheckoutData();
-            
-            toast.success(`Payment successful!`);
-            
-            // Redirect after 5 seconds
-            setTimeout(() => {
-              router.push("/");
-            }, 5000);
-          } else {
-            throw new Error(response?.message || "Failed to create order");
-          }
-        } 
-        else if (statusParam === "FAILED" || statusParam === "failed") {
-          setStatus("failed");
-          setError("Payment failed");
-          localStorage.removeItem("pending_order_data");
-          setTimeout(() => router.push("/cart"), 3000);
-        } 
-        else if (statusParam === "CANCELLED" || statusParam === "canceled") {
+        if (isCanceled) {
           setStatus("canceled");
-          setError("Payment canceled");
-          localStorage.removeItem("pending_order_data");
-          setTimeout(() => router.push("/cart"), 3000);
+          setError("Payment canceled. Your order was placed but payment is not completed.");
+          clearCheckoutData();
+          setTimeout(() => {
+            router.push(`/checkout/order-confirmation?order_ids=${resolvedOrderIds.join(",")}&payment_status=canceled`);
+          }, 3500);
+          return;
         }
-        else {
-          console.log("Unknown status:", statusParam);
-          // Try to process anyway if we have transaction ID
-          if (transactionId) {
-            setStatus("verifying");
-            // Try to verify with just the transaction ID
-            const pendingOrderDataStr = localStorage.getItem("pending_order_data");
-            if (pendingOrderDataStr) {
-              const pendingOrderData = JSON.parse(pendingOrderDataStr);
-              const verificationData = {
-                status: "VALID",
-                tran_id: transactionId,
-                bank_tran_id: bankTranId,
-                amount: amount || pendingOrderData.amount,
-                currency: params.currency || "BDT",
-                ...pendingOrderData
-              };
-              
-              const response = await verifyAndCompleteSSLCommerzOrder(verificationData);
-              if (response && response.order_ids) {
-                setStatus("success");
-                setOrderDetails(response);
-                clearCheckoutData();
-                setTimeout(() => router.push("/"), 5000);
-              }
-            }
-          }
+
+        if (isFailed) {
+          setStatus("canceled");
+          setError("Payment failed. Your order was placed but payment is not completed.");
+          clearCheckoutData();
+          setTimeout(() => {
+            router.push(`/checkout/order-confirmation?order_ids=${resolvedOrderIds.join(",")}&payment_status=canceled`);
+          }, 3500);
+          return;
         }
+
+        setStatus("failed");
+        setError("Unable to confirm payment status.");
       } catch (error) {
-        console.error("Payment verification error:", error);
+        console.error("Payment callback error:", error);
         setStatus("failed");
         setError(error.message || "Payment verification failed");
-        setTimeout(() => router.push("/cart"), 3000);
       }
     };
 
-    // Only process if we have search params
     if (searchParams.toString()) {
       processPaymentCallback();
     }
   }, [searchParams, router]);
 
-  const clearCheckoutData = () => {
+  function clearCheckoutData() {
     const keys = [
       "pending_order_data",
       "snapcart_shipping_method_id",
@@ -163,11 +133,14 @@ function CallbackContent() {
       "snapcart_cart_discount",
       "snapcart_cart_total",
       "snapcart_checkout_shipping_address",
-      "snapcart_checkout_billing_address"
+      "snapcart_checkout_billing_address",
+      "snapcart_guest_create_account",
+      "snapcart_guest_password",
     ];
-    
-    keys.forEach(key => localStorage.removeItem(key));
-  };
+
+    keys.forEach((key) => localStorage.removeItem(key));
+    window.dispatchEvent(new Event("snapcart-auth-change"));
+  }
 
   return (
     <div className="container py-5">
@@ -182,7 +155,7 @@ function CallbackContent() {
                   <p className="text-muted">Please wait...</p>
                 </>
               )}
-              
+
               {status === "verifying" && (
                 <>
                   <div className="spinner-border text-primary mb-3" />
@@ -190,57 +163,52 @@ function CallbackContent() {
                   <p className="text-muted">Please wait while we confirm your payment...</p>
                 </>
               )}
-              
+
               {status === "success" && (
                 <>
                   <div className="text-success mb-3" style={{ fontSize: "4rem" }}>
                     <i className="fas fa-check-circle"></i>
                   </div>
                   <h3>Payment Successful!</h3>
-                  {orderDetails?.order_ids && (
-                    <div className="mt-3">
-                      <p className="fw-bold">Order ID: {orderDetails.order_ids.join(", ")}</p>
-                    </div>
+                  {orderIds.length > 0 && (
+                    <p className="fw-bold mt-3">Order ID: {orderIds.join(", ")}</p>
                   )}
-                  <p className="mt-3 text-muted">Redirecting to home page...</p>
+                  <p className="mt-3 text-muted">Redirecting to order confirmation...</p>
                 </>
               )}
-              
+
               {status === "failed" && (
                 <>
                   <div className="text-danger mb-3" style={{ fontSize: "4rem" }}>
                     <i className="fas fa-times-circle"></i>
                   </div>
-                  <h3>Payment Failed</h3>
-                  <p className="text-muted">{error || "Please try again"}</p>
-                  <p>Redirecting to cart...</p>
+                  <h3>Payment Not Completed</h3>
+                  <p className="text-muted">{error || "Please contact support if you need help with this order."}</p>
+                  <p>Redirecting to order confirmation...</p>
                 </>
               )}
-              
+
               {status === "canceled" && (
                 <>
                   <div className="text-warning mb-3" style={{ fontSize: "4rem" }}>
                     <i className="fas fa-exclamation-circle"></i>
                   </div>
                   <h3>Payment Canceled</h3>
-                  <p className="text-muted">{error || "You canceled the payment"}</p>
-                  <p>Redirecting to cart...</p>
+                  <p className="text-muted">{error || "Your order was placed, but payment is not completed."}</p>
+                  <p>Redirecting to order confirmation...</p>
                 </>
               )}
-              
+
               <div className="mt-4">
-                <button 
-                  onClick={() => router.push("/")} 
-                  className="btn btn-primary me-2"
-                >
+                <button onClick={() => router.push("/")} className="btn btn-primary me-2">
                   Go to Home
                 </button>
-                {status === "failed" && (
-                  <button 
-                    onClick={() => router.push("/checkout/payment")} 
+                {orderIds.length > 0 && (
+                  <button
+                    onClick={() => router.push(`/checkout/order-confirmation?order_ids=${orderIds.join(",")}`)}
                     className="btn btn-outline-primary"
                   >
-                    Try Again
+                    View Order
                   </button>
                 )}
               </div>

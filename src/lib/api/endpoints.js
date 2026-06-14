@@ -4,6 +4,7 @@ const { PREFIX } = API_CONFIG;
 
 export const ENDPOINTS = {
   GET_GUEST_ID: `${PREFIX}/get-guest-id`,
+  VISITOR_TRACK: `${PREFIX}/visitors/track`,
   GET_MAIN_BANNERS: `${PREFIX}/get-main-banners`,
   NAV_CATEGORIES: `${PREFIX}/nav-categories`,
   CONFIG: `${PREFIX}/config`,
@@ -124,6 +125,6 @@ export const ENDPOINTS = {
   SSLCOMMERZ_CANCELED: `${PREFIX}/digital-payment/sslcommerz/canceled`,
   SSLCOMMERZ_CHECK_STATUS: `${PREFIX}/digital-payment/sslcommerz/check-status`,
   
-  ORDER_PLACE_WITH_DIGITAL: `${PREFIX}/customer/order/place-with-digital-payment`,
+  ORDER_PLACE_WITH_DIGITAL: `${PREFIX}/customer/order/place/place-with-digital-payment`,
   
 };

@@ -40,6 +40,13 @@ export async function getGuestId() {
   return res.data;
 }
 
+export async function trackVisitor(payload) {
+  const res = await api.post(ENDPOINTS.VISITOR_TRACK, payload, {
+    timeout: 5000,
+  });
+  return res.data;
+}
+
 // ISR enabled functions using universal cache
 export async function getNavCategories(forceRefresh = false) {
   if (forceRefresh) {
@@ -911,6 +918,8 @@ export async function placeOrder({
   shipping_method_id,
   address_id,
   billing_address_id,
+  is_check_create_account,
+  password,
 }) {
   let headers = {};
   let params = {
@@ -919,6 +928,8 @@ export async function placeOrder({
     shipping_method_id,
     address_id,
     billing_address_id,
+    is_check_create_account,
+    password,
   };
   
   if (typeof window !== "undefined") {
@@ -952,6 +963,8 @@ export async function placeOrderByOfflinePayment({
   billing_address_id,
   method_id,
   method_informations,
+  is_check_create_account,
+  password,
 }) {
   let headers = {};
   let payload = {
@@ -963,6 +976,8 @@ export async function placeOrderByOfflinePayment({
     billing_address_id,
     method_id,
     method_informations,
+    is_check_create_account,
+    password,
   };
   
   if (typeof window !== "undefined") {
@@ -1124,9 +1139,11 @@ export async function initiateSSLCommerzPayment(data) {
     }
   }
 
-  // Add callback URL - make sure it's accessible
-  const baseUrl = window.location.origin;
-  data.callback_url = `${baseUrl}/api/sslcommerz-callback`;
+  const configuredFallbackBase = process.env.NEXT_PUBLIC_SSLCOMMERZ_FALLBACK_BASE_URL
+    || process.env.NEXT_PUBLIC_SITE_URL
+    || window.location.origin;
+  const fallbackBaseUrl = configuredFallbackBase.replace(/\/$/, "");
+  data.callback_url = `${fallbackBaseUrl}/checkout/sslcommerz-callback`;
 
   console.log("SSLCommerz Payment Data:", data);
   
@@ -1188,7 +1205,7 @@ export async function placeOrderWithDigitalPayment(orderData) {
   console.log("Placing Order with Digital Payment:", orderData);
   
   try {
-    const res = await api.post(`${ENDPOINTS.ORDER_PLACE}/place-with-digital-payment`, orderData, { 
+    const res = await api.post(ENDPOINTS.ORDER_PLACE_WITH_DIGITAL, orderData, { 
       headers: {
         ...headers,
         'Content-Type': 'application/json'

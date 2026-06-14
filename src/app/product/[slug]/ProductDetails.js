@@ -160,6 +160,8 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
   
   const companyWhatsapp = config?.company_whatsapp;
   const is_emi_enabled = config?.is_emi_enabled;
+  const configuredEmiMinimumAmount = Number(config?.product_emi_minimum_amount ?? 5000);
+  const emiMinimumAmount = Number.isFinite(configuredEmiMinimumAmount) ? configuredEmiMinimumAmount : 5000;
   const whatsappActive = companyWhatsapp?.status === "1";
   const whatsappPhone = (companyWhatsapp?.phone || "").replace(/^\+/, "");
 
@@ -247,6 +249,35 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
       if (variation) setSelectedVariationData(variation);
     }
   }, [selectedColor, selectedOptions, initialProduct]);
+
+  const calculatePrice = useCallback(() => {
+    if (!initialProduct) return { price: 0, oldPrice: null };
+    let price = initialProduct.unit_price;
+    let oldPrice = null;
+
+    if (selectedVariationData) {
+      price = selectedVariationData.price;
+      if (selectedVariationData.discount > 0) {
+        if (selectedVariationData.discount_type === "flat") {
+          oldPrice = price;
+          price = price - selectedVariationData.discount;
+        } else if (selectedVariationData.discount_type === "percent") {
+          oldPrice = price;
+          price = price - Math.round(price * selectedVariationData.discount / 100);
+        }
+      }
+    } else {
+      if (initialProduct.discount_type === "flat" && initialProduct.discount > 0) {
+        oldPrice = price;
+        price = price - initialProduct.discount;
+      } else if (initialProduct.discount_type === "percent" && initialProduct.discount > 0) {
+        oldPrice = price;
+        price = price - Math.round(price * initialProduct.discount / 100);
+      }
+    }
+
+    return { price, oldPrice };
+  }, [initialProduct, selectedVariationData]);
   
   // Check restock status
   useEffect(() => {
@@ -289,40 +320,12 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
     setEmiPrice(price);
     setSelectedBank(null);
     setSelectedPlan(null);
-  }, [emiModalOpen, initialProduct, selectedVariationData]);
+  }, [emiModalOpen, initialProduct, selectedVariationData, calculatePrice]);
   
   const handleAddonCheck = (id) => {
     setSelectedAddons((prev) =>
       prev.includes(id) ? prev.filter((aid) => aid !== id) : [...prev, id]
     );
-  };
-  
-  const calculatePrice = () => {
-    if (!initialProduct) return { price: 0, oldPrice: null };
-    let price = initialProduct.unit_price;
-    let oldPrice = null;
-    
-    if (selectedVariationData) {
-      price = selectedVariationData.price;
-      if (selectedVariationData.discount > 0) {
-        if (selectedVariationData.discount_type === "flat") {
-          oldPrice = price;
-          price = price - selectedVariationData.discount;
-        } else if (selectedVariationData.discount_type === "percent") {
-          oldPrice = price;
-          price = price - Math.round(price * selectedVariationData.discount / 100);
-        }
-      }
-    } else {
-      if (initialProduct.discount_type === "flat" && initialProduct.discount > 0) {
-        oldPrice = price;
-        price = price - initialProduct.discount;
-      } else if (initialProduct.discount_type === "percent" && initialProduct.discount > 0) {
-        oldPrice = price;
-        price = price - Math.round(price * initialProduct.discount / 100);
-      }
-    }
-    return { price, oldPrice };
   };
   
   let stock = 0;
@@ -511,6 +514,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
   }).filter(Boolean);
   
   const { price, oldPrice } = calculatePrice();
+  const isEmiEligible = Boolean(is_emi_enabled) && Number(price || 0) >= emiMinimumAmount;
   
   const specificationRows = (initialProduct.specifications || [])
     .filter((s) => s?.pivot?.value)
@@ -905,20 +909,26 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
             
             <div className="d-flex gap-3 mt-3 align-items-center flex-wrap">
               {is_emi_enabled && (
-                <span className="badge bg-light text-dark border px-3 py-2">
-                  <i className="fas fa-credit-card me-2"></i>
-                  EMI Available{" "}
-                  <a
-                    href="#"
-                    className="text-primary ms-1"
-                    id="emiPlans"
-                    onClick={e => {
-                      e.preventDefault();
-                      setEmiModalOpen(true);
-                    }}
-                  >
-                    View Plans
-                  </a>
+                <span className="badge bg-light text-dark border px-3 py-2 d-inline-flex align-items-center gap-1 flex-wrap">
+                  <i className="fas fa-credit-card me-1"></i>
+                  {isEmiEligible ? (
+                    <>
+                      <span>EMI Available</span>
+                      <a
+                        href="#"
+                        className="text-primary ms-1"
+                        id="emiPlans"
+                        onClick={e => {
+                          e.preventDefault();
+                          setEmiModalOpen(true);
+                        }}
+                      >
+                        View Plans
+                      </a>
+                    </>
+                  ) : (
+                    <span>EMI Available for orders above {moneyBDT(emiMinimumAmount)}</span>
+                  )}
                 </span>
               )}
               {whatsappActive && whatsappPhone && isClient && (
@@ -1279,7 +1289,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
       )}
       
       {/* EMI Modal */}
-      {emiModalOpen && isClient && (
+      {emiModalOpen && isClient && isEmiEligible && (
         <div className="emi-modal-backdrop" onClick={() => setEmiModalOpen(false)}>
           <div
             className="emi-modal"
@@ -1417,8 +1427,8 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                         type="number"
                         className="form-control"
                         value={emiPrice}
-                        min={1}
-                        onChange={e => setEmiPrice(Number(e.target.value) || 1)}
+                        min={emiMinimumAmount}
+                        onChange={e => setEmiPrice(Math.max(emiMinimumAmount, Number(e.target.value) || emiMinimumAmount))}
                         style={{ 
                           width: "100%",
                           maxWidth: window.innerWidth < 768 ? "100%" : "200px",

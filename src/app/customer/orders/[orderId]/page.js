@@ -484,6 +484,16 @@ export default function OrderDetailsPage() {
                           {order?.payment_method?.replace(/_/g, " ")}
                         </span>
                       </div>
+                      {order?.is_emi && (
+                        <div className="mt-1">
+                          EMI:{" "}
+                          <span className="fw-bold">
+                            {order?.emi_tenure ? `${order.emi_tenure} months` : "Yes"}
+                            {order?.emi_bank_name ? ` - ${order.emi_bank_name}` : ""}
+                            {order?.emi_amount ? ` - ${moneyBDT(order.emi_amount)}` : ""}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div className="col-md-6">
