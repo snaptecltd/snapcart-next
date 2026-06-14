@@ -8,7 +8,6 @@ import HomeBlockBanner from './home/partials/HomeBlockBanner';
 import Brands from './home/partials/BrandsWrapper';
 import BottomTextCard from './home/partials/BottomTextCardWrapper';
 import FeaturedDeals from './home/partials/FeaturedDealsWrapper';
-import MarketingOfferPopup from './home/partials/MarketingOfferPopup';
 
 import { getGlobalConfig } from '@/lib/api/global.service';
 import { getSeoMetadata } from '@/lib/api/seo.service';
@@ -38,7 +37,6 @@ export async function generateMetadata() {
 export default function HomePage() {
   return (
     <div className="container py-4">
-      <MarketingOfferPopup />
       <Slider />
       <CompanyLiability />
       <HomeCategories />

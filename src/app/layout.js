@@ -17,6 +17,7 @@ import MarketingScripts from "@/components/MarketingScripts";
 import { getSeoMetadata } from "@/lib/api/seo.service";
 import TopLoader from "@/components/TopLoader";
 import VisitorTracker from "@/components/VisitorTracker";
+import MarketingOfferPopup from "./home/partials/MarketingOfferPopup";
 
 const tabEntryBootstrapScript = `
 (function () {
@@ -131,6 +132,7 @@ export default function RootLayout({ children }) {
           <RevalidationTrigger /> {/* trigger cache revalidation */}
           <GuestInit />
           <VisitorTracker />
+          <MarketingOfferPopup />
           {children}
           <ToastContainer position="top-right" autoClose={3000} />
           <Footer />
