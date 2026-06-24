@@ -1,6 +1,6 @@
 // checkout/payment/page.js
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "react-toastify";
@@ -11,6 +11,13 @@ import {
   initiateSSLCommerzPayment,
   getOfflinePaymentMethods 
 } from "@/lib/api/global.service";
+import {
+  createMetaEventId,
+  customerUserData,
+  purchaseEventData,
+  purchaseEventId,
+  trackMetaEvent,
+} from "@/lib/meta/pixel";
 
 export default function PaymentPage() {
   const router = useRouter();
@@ -28,6 +35,7 @@ export default function PaymentPage() {
   });
   const [orderNote, setOrderNote] = useState("");
   const [offlinePaymentInputs, setOfflinePaymentInputs] = useState({}); // State to store user inputs for method_informations
+  const checkoutTrackedRef = useRef(false);
 
   // Load cart summary and order note
   useEffect(() => {
@@ -68,6 +76,18 @@ export default function PaymentPage() {
     loadOfflineMethods();
   }, []);
 
+  useEffect(() => {
+    if (checkoutTrackedRef.current || cartSummary.total <= 0) return;
+
+    checkoutTrackedRef.current = true;
+    trackMetaEvent("InitiateCheckout", {
+      value: cartSummary.total,
+      currency: "BDT",
+    }, {
+      eventId: createMetaEventId("InitiateCheckout", "checkout"),
+    });
+  }, [cartSummary.total]);
+
   const getGuestIdFromLocalStorage = () => {
     if (typeof window !== "undefined") {
       return localStorage.getItem("guest_id") || "";
@@ -93,6 +113,20 @@ export default function PaymentPage() {
     return shouldCreateAccount
       ? { is_check_create_account: 1, password }
       : {};
+  };
+
+  const trackPurchase = (orderIds, shippingAddress = {}) => {
+    const ids = Array.isArray(orderIds) ? orderIds : [];
+    if (!ids.length) return;
+
+    trackMetaEvent("Purchase", purchaseEventData({
+      value: cartSummary.total,
+      currency: "BDT",
+      orderIds: ids,
+    }), {
+      eventId: purchaseEventId(ids),
+      userData: customerUserData(shippingAddress),
+    });
   };
   
   // checkout/payment/page.js - handlePlaceOrder function
@@ -143,6 +177,7 @@ export default function PaymentPage() {
         const response = await placeOrder(commonOrderData);
         
         if (response && response.order_ids) {
+          trackPurchase(response.order_ids, shippingAddress);
           toast.success(`Order placed successfully! Order ID: ${response.order_ids.join(", ")}`);
           
           // Clear checkout data
@@ -192,11 +227,13 @@ export default function PaymentPage() {
         const response = await placeOrderByOfflinePayment(offlineOrderData);
         
         if (response && response.messages) {
+          const orderIds = Array.isArray(response.order_ids) ? response.order_ids : [];
+          trackPurchase(orderIds, shippingAddress);
           toast.success(response.messages);
           clearCheckoutLocalStorage();
           
           setTimeout(() => {
-            router.push("/checkout/order-confirmation");
+            router.push(orderIds.length ? `/checkout/order-confirmation?order_ids=${orderIds.join(",")}` : "/checkout/order-confirmation");
           }, 2000);
         }
       }
@@ -224,6 +261,7 @@ export default function PaymentPage() {
             email: shippingAddress.email || "customer@example.com",
             phone: shippingAddress.phone || "01XXXXXXXXX"
           },
+          meta_purchase_event_id: purchaseEventId(orderResponse.order_ids),
           amount: cartSummary.total,
           currency: "BDT"
         };
