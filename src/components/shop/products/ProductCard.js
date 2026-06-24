@@ -7,6 +7,7 @@ import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import { useRouter } from "next/navigation";
 import { getDisplayProductData } from "@/utils/productDisplay";
+import { productEventData, trackMetaEvent } from "@/lib/meta/pixel";
 
 // Helper function to normalize strings (lowercase and remove spaces)
 const normalizeString = (str) => {
@@ -135,6 +136,12 @@ export default function ProductCard({ p }) {
       console.log("Add to Cart Payload:", payload); // For debugging
 
       await addToCart(payload);
+      trackMetaEvent("AddToCart", productEventData(p, {
+        value: price,
+        quantity: 1,
+      }), {
+        seed: `product_${p.id}_cart`,
+      });
       toast.success("Added to cart!");
       window.dispatchEvent(new Event("snapcart-auth-change"));
 

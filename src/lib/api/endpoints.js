@@ -41,6 +41,7 @@ export const ENDPOINTS = {
   SEO_SITEMAP: `${PREFIX}/seo/sitemap`,
   SEO_ROBOTS_META: `${PREFIX}/seo/robots-meta`,
   SEO_MARKETING_TOOLS: `${PREFIX}/seo/marketing-tools`,
+  META_CONVERSIONS_EVENT: `${PREFIX}/meta/conversions/event`,
 
   // auth endpoints 
   AUTH_REGISTER: `${PREFIX}/auth/register`,

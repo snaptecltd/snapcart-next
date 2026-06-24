@@ -95,7 +95,6 @@ function MetaPixel({ tool }) {
           s.parentNode.insertBefore(t,s)}(window, document,'script',
           '${scriptUrl(tool, "https://connect.facebook.net/en_US/fbevents.js")}');
           fbq('init', '${id}');
-          fbq('track', '${tool.event_name || "PageView"}');
         `}
       </Script>
       {renderNoscript(

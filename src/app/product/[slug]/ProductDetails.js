@@ -15,6 +15,7 @@ import { toast } from "react-toastify";
 import Breadcrumb from "@/components/html/Breadcrumb";
 import ProductCardType2 from "@/components/product/ProductCardType2";
 import ProductCard from "@/components/product/ProductCard";
+import { productEventData, trackMetaEvent } from "@/lib/meta/pixel";
 
 function moneyBDT(value) {
   const n = Number(value || 0);
@@ -157,6 +158,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
   const [previewImg, setPreviewImg] = useState(null);
   
   const carouselRef = useRef(null);
+  const viewContentTrackedRef = useRef(null);
   
   const companyWhatsapp = config?.company_whatsapp;
   const is_emi_enabled = config?.is_emi_enabled;
@@ -321,6 +323,20 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
     setSelectedBank(null);
     setSelectedPlan(null);
   }, [emiModalOpen, initialProduct, selectedVariationData, calculatePrice]);
+
+  useEffect(() => {
+    if (!initialProduct?.id || viewContentTrackedRef.current === initialProduct.id) return;
+
+    viewContentTrackedRef.current = initialProduct.id;
+    const { price } = calculatePrice();
+
+    trackMetaEvent("ViewContent", productEventData(initialProduct, {
+      value: price,
+      quantity: 1,
+    }), {
+      seed: `product_${initialProduct.id}`,
+    });
+  }, [initialProduct, calculatePrice]);
   
   const handleAddonCheck = (id) => {
     setSelectedAddons((prev) =>
@@ -386,6 +402,14 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
         }
       }
       
+      const { price } = calculatePrice();
+      trackMetaEvent("AddToCart", productEventData(initialProduct, {
+        value: price,
+        quantity: qty,
+      }), {
+        seed: `product_${initialProduct.id}_cart`,
+      });
+
       toast.success("Added to cart!");
       window.dispatchEvent(new Event("snapcart-auth-change"));
       if (redirectToCart) router.push("/cart");
