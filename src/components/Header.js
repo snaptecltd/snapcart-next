@@ -14,6 +14,9 @@ import {
 } from "@/lib/api/global.service";
 import ProductCard from "@/components/product/ProductCard";
 
+const categoryChildren = (category) => category?.childes || category?.children || [];
+const categoryHref = (...slugs) => `/${slugs.filter(Boolean).join("/")}`;
+
 export default function Header({ initialCategories = [], initialConfig = null }) {
   // State from props (no auto-update)
   const [categories] = useState(initialCategories);
@@ -382,15 +385,16 @@ export default function Header({ initialCategories = [], initialConfig = null })
           <ul className="navbar-nav gap-lg-2 flex-wrap">
             {categories.length > 0 && (
               categories.map((category) => {
-                const hasChildren = (category.childes?.length ?? 0) > 0;
+                const children = categoryChildren(category);
+                const hasChildren = children.length > 0;
 
                 return (
                   <li
                     key={category.id}
-                    className={`nav-item ${hasChildren ? "dropdown" : ""}`}
+                    className={`${styles.categoryDropdown} nav-item ${hasChildren ? "dropdown" : ""}`}
                   >
                     <Link
-                      href={`/${category.slug}`}
+                      href={categoryHref(category.slug)}
                       className="nav-link d-flex align-items-center gap-1"
                       role={hasChildren ? "button" : undefined}
                       aria-expanded="false"
@@ -400,17 +404,41 @@ export default function Header({ initialCategories = [], initialConfig = null })
                     </Link>
 
                     {hasChildren && (
-                      <ul className="dropdown-menu shadow">
-                        {category.childes.map((child) => (
-                          <li key={child.id}>
-                            <Link
-                              className="dropdown-item"
-                              href={`/${category.slug}/${child.slug}`}
+                      <ul className={`${styles.categoryDropdownMenu} dropdown-menu shadow`}>
+                        {children.map((child) => {
+                          const grandChildren = categoryChildren(child);
+                          const hasGrandChildren = grandChildren.length > 0;
+
+                          return (
+                            <li
+                              key={child.id}
+                              className={hasGrandChildren ? styles.categorySubmenu : undefined}
                             >
-                              {child.name}
-                            </Link>
-                          </li>
-                        ))}
+                              <Link
+                                className="dropdown-item d-flex align-items-center justify-content-between gap-3"
+                                href={categoryHref(category.slug, child.slug)}
+                              >
+                                <span>{child.name}</span>
+                                {hasGrandChildren && <i className="fas fa-chevron-right small"></i>}
+                              </Link>
+
+                              {hasGrandChildren && (
+                                <ul className={`${styles.categorySubmenuMenu} dropdown-menu shadow`}>
+                                  {grandChildren.map((subSub) => (
+                                    <li key={subSub.id}>
+                                      <Link
+                                        className="dropdown-item"
+                                        href={categoryHref(category.slug, child.slug, subSub.slug)}
+                                      >
+                                        {subSub.name}
+                                      </Link>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </li>
@@ -473,32 +501,55 @@ export default function Header({ initialCategories = [], initialConfig = null })
             </div>
             <div className="p-3">
               <ul className="list-unstyled mb-4">
-                {categories.map((category) => (
-                  <li key={category.id} className="mb-2">
-                    <Link
-                      href={`/${category.slug}`}
-                      className="fw-semibold text-dark text-decoration-none"
-                      onClick={() => setMobileCatOpen(false)}
-                    >
-                      {category.name}
-                    </Link>
-                    {category.childes?.length > 0 && (
-                      <ul className="list-unstyled ms-3 mt-1">
-                        {category.childes.map((child) => (
-                          <li key={child.id}>
-                            <Link
-                              href={`/${category.slug}/${child.slug}`}
-                              className="text-secondary text-decoration-none"
-                              onClick={() => setMobileCatOpen(false)}
-                            >
-                              {child.name}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                ))}
+                {categories.map((category) => {
+                  const children = categoryChildren(category);
+
+                  return (
+                    <li key={category.id} className="mb-2">
+                      <Link
+                        href={categoryHref(category.slug)}
+                        className="fw-semibold text-dark text-decoration-none"
+                        onClick={() => setMobileCatOpen(false)}
+                      >
+                        {category.name}
+                      </Link>
+                      {children.length > 0 && (
+                        <ul className="list-unstyled ms-3 mt-1">
+                          {children.map((child) => {
+                            const grandChildren = categoryChildren(child);
+
+                            return (
+                              <li key={child.id} className="mb-1">
+                                <Link
+                                  href={categoryHref(category.slug, child.slug)}
+                                  className="text-secondary text-decoration-none"
+                                  onClick={() => setMobileCatOpen(false)}
+                                >
+                                  {child.name}
+                                </Link>
+                                {grandChildren.length > 0 && (
+                                  <ul className="list-unstyled ms-3 mt-1">
+                                    {grandChildren.map((subSub) => (
+                                      <li key={subSub.id} className="mb-1">
+                                        <Link
+                                          href={categoryHref(category.slug, child.slug, subSub.slug)}
+                                          className="text-muted small text-decoration-none"
+                                          onClick={() => setMobileCatOpen(false)}
+                                        >
+                                          {subSub.name}
+                                        </Link>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
               <hr />
               <div className="mb-3">

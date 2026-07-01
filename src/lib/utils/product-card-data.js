@@ -13,6 +13,13 @@ export function toProductCardData(product) {
     discount: product.discount,
     discount_type: product.discount_type,
     current_stock: product.current_stock,
+    is_snaperp_managed: product.is_snaperp_managed,
+    snaperp_allow_overselling: product.snaperp_allow_overselling,
+    snaperp_force_stock_out: product.snaperp_force_stock_out,
+    allow_overselling: product.allow_overselling,
+    force_stock_out: product.force_stock_out,
+    is_stock_out: product.is_stock_out,
+    stock_status: product.stock_status,
     thumbnail_full_url: product.thumbnail_full_url?.path
       ? { path: product.thumbnail_full_url.path }
       : product.thumbnail_full_url,

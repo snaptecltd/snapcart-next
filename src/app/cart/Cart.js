@@ -280,6 +280,27 @@ export default function Cart() {
     setUpdating((u) => ({ ...u, [item.id]: false }));
   };
 
+  const canOversellCartItem = (item) => {
+    const product = item?.product || item?.product_details || item;
+    const isEnabledFlag = (value) => value === true || value === 1 || value === "1" || value === "true";
+
+    return Boolean(
+      isEnabledFlag(product?.is_snaperp_managed) &&
+      (isEnabledFlag(product?.snaperp_allow_overselling) || isEnabledFlag(product?.allow_overselling)) &&
+      !(
+        isEnabledFlag(product?.snaperp_force_stock_out) ||
+        isEnabledFlag(product?.force_stock_out) ||
+        isEnabledFlag(product?.is_stock_out) ||
+        product?.stock_status === "forced_out"
+      )
+    );
+  };
+
+  const isCartItemAtMax = (item) => {
+    if (canOversellCartItem(item)) return false;
+    return typeof item?.max_quantity === "number" && item.quantity >= item.max_quantity;
+  };
+
   // ==================== Remove item handler ====================
   const handleRemove = async (item) => {
     if (updating[item.id]) return;
@@ -452,11 +473,11 @@ export default function Cart() {
                       onClick={() => handleUpdateQty(item, item.quantity + 1)}
                       disabled={
                         updating[item.id] ||
-                        (typeof item?.max_quantity === "number" && item.quantity >= item.max_quantity) ||
+                        isCartItemAtMax(item) ||
                         item.addons_parent != 0
                       }
                     >
-                      {typeof item?.max_quantity === "number" && item.quantity >= item.max_quantity ? "Max" : <i className="fas fa-plus"></i>}
+                      {isCartItemAtMax(item) ? "Max" : <i className="fas fa-plus"></i>}
                     </button>
                   </div>
                 </td>
@@ -563,11 +584,11 @@ export default function Cart() {
                     onClick={() => handleUpdateQty(item, item.quantity + 1)}
                     disabled={
                       updating[item.id] ||
-                      (typeof item?.max_quantity === "number" && item.quantity >= item.max_quantity) ||
+                      isCartItemAtMax(item) ||
                       item.addons_parent != 0
                     }
                   >
-                    {typeof item?.max_quantity === "number" && item.quantity >= item.max_quantity ? "Max" : <i className="fas fa-plus"></i>}
+                    {isCartItemAtMax(item) ? "Max" : <i className="fas fa-plus"></i>}
                   </button>
                   <button
                     className="btn btn-link text-danger p-0 ms-2"
