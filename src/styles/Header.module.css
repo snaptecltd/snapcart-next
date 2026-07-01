@@ -49,6 +49,11 @@
   margin-top: 0;
 }
 
+.categoryNavCollapsed .categoryDropdownMenu,
+.categoryNavCollapsed .categorySubmenuMenu {
+  display: none !important;
+}
+
 .categorySubmenu {
   position: relative;
 }

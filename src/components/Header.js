@@ -130,6 +130,12 @@ export default function Header({ initialCategories = [], initialConfig = null })
   }, []);
 
   const [mobileCatOpen, setMobileCatOpen] = useState(false);
+  const [desktopCategoryMenuCollapsed, setDesktopCategoryMenuCollapsed] = useState(false);
+
+  const closeDesktopCategoryMenu = (event) => {
+    setDesktopCategoryMenuCollapsed(true);
+    event.currentTarget.blur();
+  };
 
   return (
     <header className={styles.snapheader}>
@@ -380,7 +386,17 @@ export default function Header({ initialCategories = [], initialConfig = null })
       </div>
 
       {/* ================= MENU BAR ================= */}
-      <nav className="navbar navbar-expand-lg navbar-light shadow-sm border-top pt-2 d-none d-lg-block">
+      <nav
+        className={`navbar navbar-expand-lg navbar-light shadow-sm border-top pt-2 d-none d-lg-block ${
+          desktopCategoryMenuCollapsed ? styles.categoryNavCollapsed : ""
+        }`}
+        onMouseLeave={() => setDesktopCategoryMenuCollapsed(false)}
+        onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setDesktopCategoryMenuCollapsed(false);
+          }
+        }}
+      >
         <div className="container">
           <ul className="navbar-nav gap-lg-2 flex-wrap">
             {categories.length > 0 && (
@@ -398,6 +414,7 @@ export default function Header({ initialCategories = [], initialConfig = null })
                       className="nav-link d-flex align-items-center gap-1"
                       role={hasChildren ? "button" : undefined}
                       aria-expanded="false"
+                      onClick={closeDesktopCategoryMenu}
                     >
                       {category.name}
                       {hasChildren && <i className="fas fa-chevron-down small"></i>}
@@ -417,6 +434,7 @@ export default function Header({ initialCategories = [], initialConfig = null })
                               <Link
                                 className="dropdown-item d-flex align-items-center justify-content-between gap-3"
                                 href={categoryHref(category.slug, child.slug)}
+                                onClick={closeDesktopCategoryMenu}
                               >
                                 <span>{child.name}</span>
                                 {hasGrandChildren && <i className="fas fa-chevron-right small"></i>}
@@ -429,6 +447,7 @@ export default function Header({ initialCategories = [], initialConfig = null })
                                       <Link
                                         className="dropdown-item"
                                         href={categoryHref(category.slug, child.slug, subSub.slug)}
+                                        onClick={closeDesktopCategoryMenu}
                                       >
                                         {subSub.name}
                                       </Link>
