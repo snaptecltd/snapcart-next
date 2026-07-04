@@ -22,7 +22,8 @@ export default function ProductCard({ product }) {
   const price = display?.price ?? 0;
   const oldPrice = display?.oldPrice;
   const saveText = display?.saveText;
-  const stock = display?.stock ?? 0;
+  const isSellable = Boolean(display?.isSellable);
+  const isBackorder = Boolean(display?.isBackorder);
   const thumb = display?.image;
 
   const [wishlisted, setWishlisted] = useState(false);
@@ -82,7 +83,7 @@ export default function ProductCard({ product }) {
 
   return (
     <div className="card h-100 border rounded-4 overflow-hidden position-relative">
-      {stock < 1 && (
+      {!isSellable && (
         <div
           style={{
             position: "absolute",
@@ -100,6 +101,24 @@ export default function ProductCard({ product }) {
           }}
         >
           STOCK OUT
+        </div>
+      )}
+      {isBackorder && (
+        <div
+          style={{
+            position: "absolute",
+            top: 16,
+            right: 12,
+            background: "#2563EB",
+            color: "#fff",
+            borderRadius: 999,
+            fontWeight: 700,
+            zIndex: 2,
+            fontSize: 11,
+            padding: "5px 10px",
+          }}
+        >
+          BACKORDER
         </div>
       )}
 

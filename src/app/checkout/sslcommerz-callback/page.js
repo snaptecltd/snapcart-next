@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-toastify";
 import { verifyAndCompleteSSLCommerzOrder } from "@/lib/api/global.service";
+import { customerUserData, purchaseEventData, purchaseEventId, trackMetaEvent } from "@/lib/meta/pixel";
 
 function parseOrderIds(value, fallback = []) {
   if (Array.isArray(value)) {
@@ -23,6 +24,28 @@ function getPendingOrderData() {
   } catch {
     return {};
   }
+}
+
+function trackSuccessfulPayment(orderIds, pendingOrderData = {}) {
+  const ids = parseOrderIds(orderIds);
+  if (!ids.length) return;
+
+  const eventId = pendingOrderData.meta_purchase_event_id || purchaseEventId(ids);
+  const storageKey = `snapcart_meta_purchase_${eventId}`;
+
+  try {
+    if (sessionStorage.getItem(storageKey)) return;
+    sessionStorage.setItem(storageKey, "1");
+  } catch {}
+
+  trackMetaEvent("Purchase", purchaseEventData({
+    value: pendingOrderData.amount,
+    currency: pendingOrderData.currency || "BDT",
+    orderIds: ids,
+  }), {
+    eventId,
+    userData: customerUserData(pendingOrderData.customer_info || {}),
+  });
 }
 
 function CallbackContent() {
@@ -66,6 +89,7 @@ function CallbackContent() {
 
           setOrderIds(response.order_ids.map(String));
           setStatus("success");
+          trackSuccessfulPayment(response.order_ids, pendingOrderData);
           clearCheckoutData();
           toast.success("Payment successful!");
           setTimeout(() => {
@@ -76,6 +100,7 @@ function CallbackContent() {
 
         if (isSuccess) {
           setStatus("success");
+          trackSuccessfulPayment(resolvedOrderIds, pendingOrderData);
           clearCheckoutData();
           toast.success("Payment successful!");
           setTimeout(() => {

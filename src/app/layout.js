@@ -14,6 +14,7 @@ import Footer from "../components/Footer";
 import FaviconUpdaterWrapper from "../components/FaviconUpdaterWrapper";
 import GuestInit from "./GuestInit";
 import MarketingScripts from "@/components/MarketingScripts";
+import MetaPixelEvents from "@/components/MetaPixelEvents";
 import { getSeoMetadata } from "@/lib/api/seo.service";
 import TopLoader from "@/components/TopLoader";
 import VisitorTracker from "@/components/VisitorTracker";
@@ -125,6 +126,7 @@ export default function RootLayout({ children }) {
         </Script>
         <TopLoader />
         <MarketingScripts />
+        <MetaPixelEvents />
         <BootstrapClient />
         {/* <GlobalConfigProvider> */}
           <FaviconUpdaterWrapper />

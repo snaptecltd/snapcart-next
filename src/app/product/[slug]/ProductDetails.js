@@ -15,6 +15,7 @@ import { toast } from "react-toastify";
 import Breadcrumb from "@/components/html/Breadcrumb";
 import ProductCardType2 from "@/components/product/ProductCardType2";
 import ProductCard from "@/components/product/ProductCard";
+import { productEventData, trackMetaEvent } from "@/lib/meta/pixel";
 
 function moneyBDT(value) {
   const n = Number(value || 0);
@@ -38,6 +39,25 @@ function parseFaqs(faqs) {
 
 const normalizeString = (str) => {
   return String(str || "").toLowerCase().replace(/\s+/g, '');
+};
+
+const isEnabledFlag = (value) => value === true || value === 1 || value === "1" || value === "true";
+
+const categoryLabel = (category, fallback) => {
+  if (category && typeof category === "object") {
+    return category.name || fallback || "";
+  }
+
+  return category || fallback || "";
+};
+
+const categorySlug = (category) => {
+  return category && typeof category === "object" ? category.slug : null;
+};
+
+const categoryPath = (...categories) => {
+  const slugs = categories.map(categorySlug).filter(Boolean);
+  return slugs.length === categories.length ? `/${slugs.join("/")}` : undefined;
 };
 
 export default function ProductDetails({ initialProduct, initialConfig, slug: propSlug }) {
@@ -157,6 +177,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
   const [previewImg, setPreviewImg] = useState(null);
   
   const carouselRef = useRef(null);
+  const viewContentTrackedRef = useRef(null);
   
   const companyWhatsapp = config?.company_whatsapp;
   const is_emi_enabled = config?.is_emi_enabled;
@@ -289,8 +310,19 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
     } else {
       stock = initialProduct.current_stock || 0;
     }
+
+    const allowOverselling = isEnabledFlag(initialProduct?.is_snaperp_managed) && (
+      isEnabledFlag(initialProduct?.snaperp_allow_overselling) ||
+      isEnabledFlag(initialProduct?.allow_overselling)
+    );
+    const forceStockOut =
+      isEnabledFlag(initialProduct?.snaperp_force_stock_out) ||
+      isEnabledFlag(initialProduct?.force_stock_out) ||
+      isEnabledFlag(initialProduct?.is_stock_out) ||
+      initialProduct?.stock_status === "forced_out";
+    const isSellable = !forceStockOut && (initialProduct?.product_type !== "physical" || stock > 0 || allowOverselling);
     
-    if (stock > 0) {
+    if (isSellable) {
       setRestockStatus(null);
       return;
     }
@@ -301,7 +333,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
         .catch(() => setRestockStatus("not_requested"))
         .finally(() => setRestockLoading(false));
     }
-  }, [initialProduct?.id, selectedVariationData, isAuth, isClient]);
+  }, [initialProduct?.id, initialProduct?.current_stock, initialProduct?.is_snaperp_managed, initialProduct?.snaperp_allow_overselling, initialProduct?.allow_overselling, initialProduct?.snaperp_force_stock_out, initialProduct?.force_stock_out, initialProduct?.is_stock_out, initialProduct?.stock_status, initialProduct?.product_type, selectedVariationData, isAuth, isClient]);
   
   // Fetch EMI banks when modal opens
   useEffect(() => {
@@ -321,6 +353,20 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
     setSelectedBank(null);
     setSelectedPlan(null);
   }, [emiModalOpen, initialProduct, selectedVariationData, calculatePrice]);
+
+  useEffect(() => {
+    if (!initialProduct?.id || viewContentTrackedRef.current === initialProduct.id) return;
+
+    viewContentTrackedRef.current = initialProduct.id;
+    const { price } = calculatePrice();
+
+    trackMetaEvent("ViewContent", productEventData(initialProduct, {
+      value: price,
+      quantity: 1,
+    }), {
+      seed: `product_${initialProduct.id}`,
+    });
+  }, [initialProduct, calculatePrice]);
   
   const handleAddonCheck = (id) => {
     setSelectedAddons((prev) =>
@@ -336,9 +382,29 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
       stock = initialProduct.current_stock || 0;
     }
   }
-  
+
+  const allowOverselling = isEnabledFlag(initialProduct?.is_snaperp_managed) && (
+    isEnabledFlag(initialProduct?.snaperp_allow_overselling) ||
+    isEnabledFlag(initialProduct?.allow_overselling)
+  );
+  const forceStockOut =
+    isEnabledFlag(initialProduct?.snaperp_force_stock_out) ||
+    isEnabledFlag(initialProduct?.force_stock_out) ||
+    isEnabledFlag(initialProduct?.is_stock_out) ||
+    initialProduct?.stock_status === "forced_out";
+  const isSellable = !forceStockOut && (initialProduct?.product_type !== "physical" || stock > 0 || allowOverselling);
+  const isBackorder = !forceStockOut && allowOverselling && stock < 1;
+  const maxSelectableQty = allowOverselling ? 999999 : Math.max(1, stock);
+  const availabilityText = forceStockOut
+    ? "Out of Stock"
+    : isBackorder
+      ? "Available on backorder"
+      : stock > 0 || initialProduct?.product_type !== "physical"
+        ? "In Stock"
+        : "Out of Stock";
+
   const handleAddToCart = async (redirectToCart = false) => {
-    if (adding || stock < 1) return;
+    if (adding || !isSellable) return;
     setAdding(true);
     try {
       const payload = {
@@ -386,6 +452,14 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
         }
       }
       
+      const { price } = calculatePrice();
+      trackMetaEvent("AddToCart", productEventData(initialProduct, {
+        value: price,
+        quantity: qty,
+      }), {
+        seed: `product_${initialProduct.id}_cart`,
+      });
+
       toast.success("Added to cart!");
       window.dispatchEvent(new Event("snapcart-auth-change"));
       if (redirectToCart) router.push("/cart");
@@ -473,18 +547,25 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
   };
   
   // Render immediately with server data - NO loading check
+  const productCategory = initialProduct.category;
+  const productSubCategory = initialProduct.sub_category;
+  const productSubSubCategory = initialProduct.sub_sub_category;
+  const productCategoryLabel = categoryLabel(productCategory, initialProduct.category_name);
+  const productSubCategoryLabel = categoryLabel(productSubCategory, initialProduct.sub_category_name);
+  const productSubSubCategoryLabel = categoryLabel(productSubSubCategory, initialProduct.sub_sub_category_name);
+
   const breadcrumbItems = [
-    ...(initialProduct.category ? [{
-      label: initialProduct.category.name,
-      href: `/${initialProduct.category.slug}`
+    ...(productCategoryLabel ? [{
+      label: productCategoryLabel,
+      href: categoryPath(productCategory)
     }] : []),
-    ...(initialProduct.sub_category ? [{
-      label: initialProduct.sub_category.name,
-      href: `/${initialProduct.category?.slug || ""}/${initialProduct.sub_category.slug}`
+    ...(productSubCategoryLabel ? [{
+      label: productSubCategoryLabel,
+      href: categoryPath(productCategory, productSubCategory)
     }] : []),
-    ...(initialProduct.sub_sub_category ? [{
-      label: initialProduct.sub_sub_category.name,
-      href: `/${initialProduct.category?.slug || ""}/${initialProduct.sub_category?.slug || ""}/${initialProduct.sub_sub_category.slug}`
+    ...(productSubSubCategoryLabel ? [{
+      label: productSubSubCategoryLabel,
+      href: categoryPath(productCategory, productSubCategory, productSubSubCategory)
     }] : []),
     { label: initialProduct.name }
   ];
@@ -665,9 +746,14 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                 )}
               </div>
               <div className="w-100">
-                <span className={` ${stock > 0 ? "text-success" : "text-danger"} fw-semibold fs-12`}>
-                  Availability: {stock > 0 ? "In Stock" : "Out of Stock"}
+                <span className={` ${isSellable ? "text-success" : "text-danger"} fw-semibold fs-12`}>
+                  Availability: {availabilityText}
                 </span>
+                {isBackorder && (
+                  <span className="badge bg-info text-dark ms-2">
+                    Backorder
+                  </span>
+                )}
                 <span className="ms-3 text-muted small fs-12">
                   SKU: {selectedVariationData?.sku || initialProduct.code}
                 </span>
@@ -782,18 +868,26 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                     className="form-control text-center"
                     value={qty}
                     min={1}
-                    max={stock}
-                    onChange={(e) => setQty(Math.max(1, Math.min(stock, Number(e.target.value) || 1)))}
+                    max={allowOverselling ? undefined : maxSelectableQty}
+                    onChange={(e) => {
+                      const requestedQty = Math.max(1, Number(e.target.value) || 1);
+                      setQty(allowOverselling ? requestedQty : Math.min(maxSelectableQty, requestedQty));
+                    }}
                     style={{ width: 50 }}
                   />
                   <button
                     className="btn btn-outline-secondary"
                     type="button"
-                    onClick={() => setQty((q) => Math.min(stock, q + 1))}
-                    disabled={qty >= stock}
-                    title={qty >= stock ? "Maximum quantity reached" : ""}
-                  >{qty >= stock ? "Max" : "+"}</button>
+                    onClick={() => setQty((q) => allowOverselling ? q + 1 : Math.min(maxSelectableQty, q + 1))}
+                    disabled={!allowOverselling && qty >= maxSelectableQty}
+                    title={!allowOverselling && qty >= maxSelectableQty ? "Maximum quantity reached" : ""}
+                  >{!allowOverselling && qty >= maxSelectableQty ? "Max" : "+"}</button>
                 </div>
+                {isBackorder && (
+                  <div className="small text-info mt-2">
+                    This item can be ordered now and fulfilled when stock is available.
+                  </div>
+                )}
               </div>
             </div>  
             
@@ -855,13 +949,13 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
             
             <div className="bg-white rounded-4 p-4 shadow-sm border h-100 d-flex flex-column">
               <div className="d-flex gap-3 mb-3 flex-wrap">
-                {stock > 0 ? (
+                {isSellable ? (
                   <>
                     <button
                       className="btn btn-warning fw-bold px-4 rounded-pill"
                       style={{ background: "#F67535", color: "#fff" }}
                       onClick={() => handleAddToCart(false)}
-                      disabled={adding || stock < 1}
+                      disabled={adding || !isSellable}
                     >
                       <i className="fas fa-cart-plus me-2"></i>
                       {adding ? "Adding..." : "Add To Cart"}
@@ -869,7 +963,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                     <button
                       className="btn btn-outline-dark fw-bold px-4 rounded-pill"
                       onClick={() => handleAddToCart(true)}
-                      disabled={adding || stock < 1}
+                      disabled={adding || !isSellable}
                     >
                       <i className="fas fa-shopping-cart me-2"></i>Shop Now
                     </button>

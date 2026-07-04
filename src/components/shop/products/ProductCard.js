@@ -7,6 +7,7 @@ import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import { useRouter } from "next/navigation";
 import { getDisplayProductData } from "@/utils/productDisplay";
+import { productEventData, trackMetaEvent } from "@/lib/meta/pixel";
 
 // Helper function to normalize strings (lowercase and remove spaces)
 const normalizeString = (str) => {
@@ -71,7 +72,8 @@ export default function ProductCard({ p }) {
   const price = display?.price ?? 0;
   const oldPrice = display?.oldPrice;
   const saveText = display?.saveText;
-  const currentStock = display?.stock ?? 0;
+  const isSellable = Boolean(display?.isSellable);
+  const isBackorder = Boolean(display?.isBackorder);
 
   const img =
     display?.image ||
@@ -88,7 +90,7 @@ export default function ProductCard({ p }) {
 
   const handleAddToCart = async (e, redirect = false) => {
     e.preventDefault();
-    if (adding) return;
+    if (adding || !isSellable) return;
 
     setAdding(true);
     try {
@@ -135,6 +137,12 @@ export default function ProductCard({ p }) {
       console.log("Add to Cart Payload:", payload); // For debugging
 
       await addToCart(payload);
+      trackMetaEvent("AddToCart", productEventData(p, {
+        value: price,
+        quantity: 1,
+      }), {
+        seed: `product_${p.id}_cart`,
+      });
       toast.success("Added to cart!");
       window.dispatchEvent(new Event("snapcart-auth-change"));
 
@@ -240,7 +248,7 @@ export default function ProductCard({ p }) {
       </button>
 
       {/* Stock Ribbon */}
-      {currentStock < 1 && (
+      {!isSellable && (
         <div
           style={{
             position: "absolute",
@@ -258,6 +266,24 @@ export default function ProductCard({ p }) {
           }}
         >
           STOCK OUT
+        </div>
+      )}
+      {isBackorder && (
+        <div
+          style={{
+            position: "absolute",
+            top: 16,
+            right: 12,
+            background: "#2563EB",
+            color: "#fff",
+            borderRadius: 999,
+            fontWeight: 700,
+            zIndex: 2,
+            fontSize: 11,
+            padding: "5px 10px",
+          }}
+        >
+          BACKORDER
         </div>
       )}
 
@@ -318,7 +344,7 @@ export default function ProductCard({ p }) {
           className="btn btn-sm fw-bold flex-grow-1 rounded-pill text-white"
           style={{ background: "#F67535" }}
           onClick={(e) => handleAddToCart(e, true)}
-          disabled={adding || currentStock < 1}
+          disabled={adding || !isSellable}
         >
           {adding ? "Adding..." : "Shop Now"}
         </button>
@@ -327,7 +353,7 @@ export default function ProductCard({ p }) {
           className="btn btn-sm btn-outline-secondary rounded-pill d-flex align-items-center justify-content-center"
           style={{ width: 40 }}
           onClick={(e) => handleAddToCart(e)}
-          disabled={adding || currentStock < 1}
+          disabled={adding || !isSellable}
         >
           <i className="fas fa-shopping-cart"></i>
         </button>

@@ -47,6 +47,13 @@ export async function trackVisitor(payload) {
   return res.data;
 }
 
+export async function sendMetaConversionEvent(payload) {
+  const res = await api.post(ENDPOINTS.META_CONVERSIONS_EVENT, payload, {
+    timeout: 10000,
+  });
+  return res.data;
+}
+
 // ISR enabled functions using universal cache
 export async function getNavCategories(forceRefresh = false) {
   if (forceRefresh) {

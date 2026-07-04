@@ -1,12 +1,23 @@
 export function getDisplayProductData(product) {
   if (!product) return null;
 
+  const isEnabledFlag = (value) => value === true || value === 1 || value === "1" || value === "true";
+
   let selectedVariation = null;
 
   let unit_price = product?.unit_price ?? 0;
   let discount = product?.discount ?? 0;
   let discountType = product?.discount_type;
   let stock = product?.current_stock ?? 0;
+  const allowOverselling = isEnabledFlag(product?.is_snaperp_managed) && (
+    isEnabledFlag(product?.snaperp_allow_overselling) ||
+    isEnabledFlag(product?.allow_overselling)
+  );
+  const forceStockOut =
+    isEnabledFlag(product?.snaperp_force_stock_out) ||
+    isEnabledFlag(product?.force_stock_out) ||
+    isEnabledFlag(product?.is_stock_out) ||
+    product?.stock_status === "forced_out";
 
   // Helper function to normalize strings (lowercase and remove spaces)
   const normalizeString = (str) => {
@@ -70,6 +81,17 @@ export function getDisplayProductData(product) {
     oldPrice,
     saveText,
     stock,
+    allowOverselling,
+    forceStockOut,
+    isSellable: !forceStockOut && (product?.product_type !== "physical" || stock > 0 || allowOverselling),
+    isBackorder: !forceStockOut && allowOverselling && stock < 1,
+    availabilityText: forceStockOut
+      ? "Out of Stock"
+      : allowOverselling && stock < 1
+        ? "Available on backorder"
+        : stock > 0
+          ? "In Stock"
+          : "Out of Stock",
     image,
     selectedVariation,
   };
