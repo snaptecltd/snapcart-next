@@ -170,9 +170,9 @@ export default function Header({ initialCategories = [], initialConfig = null })
             {/* Search */}
             <div className="col-12 col-lg-4 order-3 order-lg-2 mt-2 mt-lg-0 position-relative">
               {!showSearch ? (
-                <div 
-                  className="d-flex align-items-center w-100 position-relative"
-                  style={{ cursor: "pointer" }}
+                <button
+                  type="button"
+                  className={`btn btn-dark w-100 d-flex align-items-center justify-content-left h-100 py-2 px-3 flex-grow-1 rounded-pill border border-secondary search-btn ${styles.header_search_btn}`}
                   onClick={() => {
                     setShowSearch(true);
                     setSearchModalOpen(true);
@@ -182,69 +182,52 @@ export default function Header({ initialCategories = [], initialConfig = null })
                     }, 100);
                   }}
                 >
-                  <div
-                    className="w-100 d-flex align-items-center justify-content-between rounded-pill px-3"
-                    style={{
-                      backgroundColor: "white",
-                      border: "1px solid #F67535",
-                      color: "#6c757d",
-                      height: "38px",
-                      cursor: "pointer"
-                    }}
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="lucide lucide-search me-2 text-secondary"
                   >
-                    <span className="text-start small text-secondary">Search...</span>
-                    <div
-                      style={{
-                        background: "#F67535",
-                        color: "#fff",
-                        borderRadius: "50%",
-                        width: 30,
-                        height: 30,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        marginRight: -12
-                      }}
-                    >
-                      <i className="fas fa-search" style={{ fontSize: 14 }}></i>
-                    </div>
-                  </div>
-                </div>
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <path d="m21 21-4.3-4.3"></path>
+                  </svg>
+                  <span className="w-100 text-start ps-1 small">Search...</span>
+                </button>
               ) : (
                 <div ref={searchInputRef} className="w-100 position-relative">
                   <div className="d-flex align-items-center w-100">
                     <input
                       type="text"
                       className="form-control rounded-pill px-4 py-2"
-                      style={{ fontSize: 16, border: "1px solid #F67535", height: "38px" }}
+                      style={{ fontSize: 16, border: "1px solid #F67535" }}
                       placeholder="Search for products..."
                       value={searchValue}
                       onChange={(e) => setSearchValue(e.target.value)}
                       onFocus={() => setSearchModalOpen(true)}
                     />
-                    <div
+                    <button
+                      className="btn"
                       style={{
                         background: "#F67535",
                         color: "#fff",
                         borderRadius: "50%",
-                        marginLeft: -35,
+                        marginLeft: -43,
                         zIndex: 2,
-                        height: 30,
-                        width: 30,
+                        height: 38,
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        cursor: "pointer"
                       }}
-                      onClick={() => {
-                        // Optional: trigger search on click
-                        if (searchValue.trim()) {
-                          // Perform search if needed
-                        }
-                      }}
+                      tabIndex={-1}
                     >
-                      <i className="fas fa-search" style={{ fontSize: 14 }}></i>
-                    </div>
+                      <i className="fas fa-search"></i>
+                    </button>
                   </div>
                   {mounted && searchModalOpen && (
                     <div
@@ -336,16 +319,16 @@ export default function Header({ initialCategories = [], initialConfig = null })
                   href="/offers"
                   className={`d-flex text-decoration-none ${styles.nav_link} ${styles.nav_link_offers}`}
                 >
-                  <i className="fas fa-bullhorn"></i>
-                  &nbsp;Offers
+                  <i className="fas fa-bullhorn me-1" aria-hidden="true"></i>
+                  Offers
                 </Link>
 
                 <Link
                   href="/compare"
                   className={`d-none d-md-flex text-white text-decoration-none d-flex align-items-center gap-1 ${styles.nav_link}`}
                 >
-                  <i className="fas fa-code-compare"></i>
-                  {/* ⇄ */}
+                  {/* <i className="fas fa-code-compare"></i> */}
+                  ⇄
                   Compare
                 </Link>
 
