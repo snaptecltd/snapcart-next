@@ -62,7 +62,7 @@ export async function generateMetadata({ params }) {
       return getSeoMetadata(
         { type: "category", slug: seoSlug, id: category.id },
         {
-          title: `${category.name} | Products`,
+          title: category.meta_title || `${category.name} | Products`,
           description: description || "Shop category products at best prices.",
         }
       );

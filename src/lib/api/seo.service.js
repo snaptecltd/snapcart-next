@@ -93,12 +93,22 @@ function toUrl(endpoint, params = {}) {
 
 async function fetchSeoJson(endpoint, params = {}, options = {}) {
   const baseUrl = normalizePublicUrl(params.base_url || params.baseUrl || getFrontendBaseUrl());
+  const cacheTags = [
+    "seo",
+    params.type ? `seo-${params.type}` : null,
+    params.type && (params.slug || params.id)
+      ? `seo-${params.type}-${params.slug || params.id}`
+      : null,
+  ].filter(Boolean);
   const response = await fetch(toUrl(endpoint, params), {
     headers: {
       Accept: "application/json",
       "X-Frontend-Base-Url": baseUrl,
     },
-    next: { revalidate: options.revalidate ?? DEFAULT_REVALIDATE },
+    next: {
+      revalidate: options.revalidate ?? DEFAULT_REVALIDATE,
+      tags: cacheTags,
+    },
   });
 
   if (!response.ok) {

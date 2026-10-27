@@ -724,7 +724,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                   </Link>
                 </div>
               )}
-              <h4 className="fw-bold mb-2">{initialProduct.name}</h4>
+              <h1 className="h4 fw-bold mb-2">{initialProduct.name}</h1>
               <div className="mb-2">
                 <span className="fw-bold" style={{ fontSize: 18, color: "#222" }}>{moneyBDT(price)}</span>
                 {oldPrice && (

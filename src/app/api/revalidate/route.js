@@ -280,6 +280,7 @@ export async function GET(request) {
       'brands',
       'bottom-text-cards',
       'products',
+      'seo-category',
     ];
     
     let activeTags = knownTags;

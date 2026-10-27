@@ -32,7 +32,7 @@ export async function generateMetadata({ params }) {
         slug: seoSlug,
         id: category.id,
       }, {
-        title: `${category.name} | Products`,
+        title: category.meta_title || `${category.name} | Products`,
         description: description || `Shop ${category.name} products at best prices`,
       });
     }

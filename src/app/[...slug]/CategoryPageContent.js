@@ -6,7 +6,7 @@ import FilterSidebar from "@/components/shop/filters/FilterSidebar";
 import ProductGrid from "@/components/shop/products/ProductGrid";
 import PaginationBar from "@/components/shop/products/PaginationBar";
 import { filterProducts } from "@/lib/api/global.service";
-import { getCategoryMetaDescription, sanitizeCategoryHtml } from "@/lib/utils/category-seo";
+import { getCategoryDescription, sanitizeCategoryHtml } from "@/lib/utils/category-seo";
 import { cleanObject, parseCSV, toCSV } from "@/lib/utils/qs";
 
 function buildFilterStateFromUrl(searchParams) {
@@ -258,8 +258,9 @@ export default function CategoryPageContent({
   }, [onSetPrice, onToggleBrand, onToggleColor, onToggleAttr]);
 
   const totalPages = Math.max(1, Math.ceil(total / ui.limit));
+  const pageHeading = selectedCategory?.name || "Products";
   const categoryDescriptionHtml = useMemo(() => {
-    return sanitizeCategoryHtml(getCategoryMetaDescription(selectedCategory));
+    return sanitizeCategoryHtml(getCategoryDescription(selectedCategory));
   }, [selectedCategory]);
 
   // Render immediately with server data - NO loading check
@@ -285,48 +286,41 @@ export default function CategoryPageContent({
 
         {/* Main Content */}
         <div className="col-12 col-lg-9">
-          <div className="d-md-none d-flex flex-column mb-3">
-            <div className="fw-bold" style={{ fontSize: 18 }}>
-              Products
-            </div>
-            <div className="text-muted small">
-              Found: {total}
-            </div>
-          </div>
-          
-          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-            <div className="d-none d-md-flex flex-column">
-              <div className="fw-bold" style={{ fontSize: 18 }}>
-                Products
-              </div>
+          <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-3">
+            <div className="d-flex flex-column">
+              <h1 className="fw-bold mb-0" style={{ fontSize: 18 }}>
+                {pageHeading}
+              </h1>
               <div className="text-muted small">
                 Found: {total}
               </div>
             </div>
 
-            {/* Sort */}
-            <select
-              className="form-select"
-              style={{ maxWidth: 260 }}
-              value={ui.sort}
-              onChange={(e) => pushUrl({ ...ui, sort: e.target.value, page: 1 })}
-            >
-              <option value="">Sort: Default</option>
-              <option value="price_asc">Price: Low to High</option>
-              <option value="price_desc">Price: High to Low</option>
-              <option value="newest">Newest</option>
-            </select>
+            <div className="d-flex align-items-center gap-2">
+              {/* Sort */}
+              <select
+                className="form-select"
+                style={{ maxWidth: 260 }}
+                value={ui.sort}
+                onChange={(e) => pushUrl({ ...ui, sort: e.target.value, page: 1 })}
+              >
+                <option value="">Sort: Default</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+                <option value="newest">Newest</option>
+              </select>
 
-            {/* Filter Button (Mobile only) */}
-            <button
-              className="btn btn-dark d-md-none d-flex align-items-center gap-2"
-              type="button"
-              onClick={() => setMobileFilterOpen(true)}
-              style={{ minWidth: 90 }}
-            >
-              <i className="fas fa-filter"></i>
-              Filter
-            </button>
+              {/* Filter Button (Mobile only) */}
+              <button
+                className="btn btn-dark d-md-none d-flex align-items-center gap-2"
+                type="button"
+                onClick={() => setMobileFilterOpen(true)}
+                style={{ minWidth: 90 }}
+              >
+                <i className="fas fa-filter"></i>
+                Filter
+              </button>
+            </div>
           </div>
 
           {/* Grid - Products always show, no loading state */}

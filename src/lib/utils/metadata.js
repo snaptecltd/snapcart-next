@@ -142,11 +142,12 @@ export async function generateProductMetadata(product, options = {}) {
  */
 export async function generateCategoryMetadata(category, options = {}) {
   const image = category.image_full_url?.path || options.image;
-  const description = category.description?.replace(/<[^>]+>/g, "").slice(0, 160) || 
+  const description = category.meta_description?.replace(/<[^>]+>/g, "").slice(0, 160) ||
+                     category.description?.replace(/<[^>]+>/g, "").slice(0, 160) ||
                      `Browse ${category.name} products`;
 
   return generateMetadata({
-    title: category.name,
+    title: category.meta_title || category.name,
     description: description,
     images: image ? [image] : [],
     ogType: "website",
