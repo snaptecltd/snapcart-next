@@ -1154,7 +1154,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
             {tab === "desc" && (
               <>
                 <h4 className="fw-bold mb-3">Description</h4>
-                <div dangerouslySetInnerHTML={{ __html: normalizeTableHtml(initialProduct.details) || "<div class='text-muted'>No description found.</div>" }} suppressHydrationWarning />
+                <div className="rich-content" dangerouslySetInnerHTML={{ __html: normalizeTableHtml(initialProduct.details) || "<div class='text-muted'>No description found.</div>" }} suppressHydrationWarning />
               </>
             )}
             {tab === "faq" && (

@@ -347,7 +347,7 @@ export default function CategoryPageContent({
           aria-label={`${selectedCategory?.name || "Category"} description`}
         >
           <div
-            className="category-seo-content__body"
+            className="category-seo-content__body rich-content"
             dangerouslySetInnerHTML={{ __html: categoryDescriptionHtml }}
           />
         </section>
