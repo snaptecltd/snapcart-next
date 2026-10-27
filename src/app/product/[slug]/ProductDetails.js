@@ -115,6 +115,55 @@ const getDefaultVariationSelection = (product) => {
   return { variation, color, options };
 };
 
+const findColorImage = (product, selectedColor) => {
+  if (!selectedColor || !Array.isArray(product?.color_images_full_url_for_api)) return null;
+
+  return product.color_images_full_url_for_api.find(
+    (image) => normalizeString(image?.color) === normalizeString(selectedColor)
+  )?.image_name || null;
+};
+
+export const resolveProductGallery = (product, variation, selectedColor) => {
+  const variationImage = variation?.image_full_url?.path ? variation.image_full_url : null;
+  const colorImage = findColorImage(product, selectedColor);
+  const generalImages = Array.isArray(product?.images_full_url)
+    ? product.images_full_url.filter((image) => image?.path)
+    : [];
+  const thumbnail = product?.thumbnail_full_url?.path ? product.thumbnail_full_url : null;
+  const primaryImage = variationImage || colorImage;
+  const candidates = primaryImage
+    ? [primaryImage, ...generalImages]
+    : generalImages.length
+      ? generalImages
+      : thumbnail
+        ? [thumbnail]
+        : [];
+
+  return candidates.filter((image, index, images) => (
+    image?.path && images.findIndex((candidate) => candidate?.path === image.path) === index
+  ));
+};
+
+const getSelectedVariation = (product, selectedColor, selectedOptions) => {
+  if (!Array.isArray(product?.variation) || product.variation.length === 0) return null;
+
+  const parts = [];
+  if (selectedColor) {
+    const colorName = product.colors?.find(
+      (color) => normalizeString(color) === normalizeString(selectedColor)
+    ) || selectedColor;
+    parts.push(colorName);
+  }
+  (product.choice_options || []).forEach((choice) => {
+    if (selectedOptions[choice.name]) parts.push(selectedOptions[choice.name]);
+  });
+
+  const variationType = parts.join("-");
+  return product.variation.find(
+    (variation) => normalizeString(variation.type) === normalizeString(variationType)
+  ) || getDefaultVariation(product);
+};
+
 const isEnabledFlag = (value) => value === true || value === 1 || value === "1" || value === "true";
 
 const categoryLabel = (category, fallback) => {
@@ -146,29 +195,30 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
     () => getDefaultVariationSelection(initialProduct),
     [initialProduct]
   );
+  const initialSelectedColor = initialVariationSelection.color
+    || initialProduct?.color_images_full_url_for_api?.[0]?.color
+    || null;
   
   // Initialize main image immediately
   const [mainImg, setMainImg] = useState(() => {
-    if (initialProduct?.images_full_url?.length) return initialProduct.images_full_url[0].path;
-    if (initialProduct?.thumbnail_full_url?.path) return initialProduct.thumbnail_full_url.path;
-    return "";
+    return resolveProductGallery(
+      initialProduct,
+      initialVariationSelection.variation,
+      initialSelectedColor
+    )[0]?.path || "";
   });
   
   // Initialize color selection immediately
   const [selectedColor, setSelectedColor] = useState(() => {
-    if (initialVariationSelection.color) return initialVariationSelection.color;
-    if (initialProduct?.color_images_full_url_for_api?.length) {
-      return initialProduct.color_images_full_url_for_api[0].color;
-    }
-    return null;
+    return initialSelectedColor;
   });
   
   // Initialize options immediately from default variation
   const [selectedOptions, setSelectedOptions] = useState(() => initialVariationSelection.options);
   
-  // Initialize variation data immediately
-  const [selectedVariationData, setSelectedVariationData] = useState(
-    () => initialVariationSelection.variation
+  const selectedVariationData = useMemo(
+    () => getSelectedVariation(initialProduct, selectedColor, selectedOptions),
+    [initialProduct, selectedColor, selectedOptions]
   );
   
   const [qty, setQty] = useState(1);
@@ -270,45 +320,6 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
     }
   }, [initialProduct]);
   
-  // Update main image when color changes
-  useEffect(() => {
-    if (selectedColor && initialProduct?.color_images_full_url_for_api) {
-      const colorImage = initialProduct.color_images_full_url_for_api.find(c => 
-        normalizeString(c.color) === normalizeString(selectedColor)
-      );
-      if (colorImage?.image_name?.path) {
-        setMainImg(colorImage.image_name.path);
-      }
-    }
-  }, [selectedColor, initialProduct]);
-  
-  // Update variation when selections change
-  useEffect(() => {
-    if (initialProduct?.variation?.length) {
-      const buildVariationType = () => {
-        const parts = [];
-        if (selectedColor) {
-          const colorName = initialProduct.colors?.find(c => normalizeString(c) === normalizeString(selectedColor)) || selectedColor;
-          parts.push(colorName);
-        }
-        if (initialProduct.choice_options) {
-          initialProduct.choice_options.forEach(choice => {
-            if (selectedOptions[choice.name]) {
-              parts.push(selectedOptions[choice.name]);
-            }
-          });
-        }
-        return parts.join("-");
-      };
-      
-      const variationType = buildVariationType();
-      const variation = initialProduct.variation.find(
-        v => normalizeString(v.type) === normalizeString(variationType)
-      ) || getDefaultVariation(initialProduct);
-      if (variation) setSelectedVariationData(variation);
-    }
-  }, [selectedColor, selectedOptions, initialProduct]);
-
   const calculatePrice = useCallback(() => {
     if (!initialProduct) return { price: 0, oldPrice: null };
     let price = initialProduct.unit_price;
@@ -608,18 +619,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
     { label: initialProduct.name }
   ];
   
-  let galleryImages = initialProduct.images_full_url || [];
-  if (selectedColor && initialProduct.color_images_full_url_for_api?.length) {
-    const colorImg = initialProduct.color_images_full_url_for_api.find(c => 
-      normalizeString(c.color) === normalizeString(selectedColor)
-    );
-    if (colorImg) {
-      galleryImages = [
-        colorImg.image_name,
-        ...initialProduct.images_full_url.filter(img => img.key !== colorImg.image_name.key),
-      ];
-    }
-  }
+  const galleryImages = resolveProductGallery(initialProduct, selectedVariationData, selectedColor);
   
   const colorSwatches = initialProduct.colors?.map((colorName) => {
     const colorImage = initialProduct.color_images_full_url_for_api?.find(c => 
@@ -839,8 +839,10 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                           boxShadow: selectedColor === c.name ? "0 4px 12px rgba(246, 117, 53, 0.16)" : "none",
                         }}
                         onClick={() => {
+                          const nextVariation = getSelectedVariation(initialProduct, c.name, selectedOptions);
                           setSelectedColor(c.name);
-                          if (c.image) setMainImg(c.image);
+                          const nextImage = resolveProductGallery(initialProduct, nextVariation, c.name)[0]?.path;
+                          if (nextImage) setMainImg(nextImage);
                         }}
                       >
                         <span
@@ -888,10 +890,11 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                                 boxShadow: isSelected ? "0 4px 12px rgba(246, 117, 53, 0.16)" : "none",
                               }}
                               onClick={() => {
-                                setSelectedOptions(prev => ({
-                                  ...prev,
-                                  [choice.name]: option
-                                }));
+                                const nextOptions = {...selectedOptions, [choice.name]: option};
+                                const nextVariation = getSelectedVariation(initialProduct, selectedColor, nextOptions);
+                                setSelectedOptions(nextOptions);
+                                const nextImage = resolveProductGallery(initialProduct, nextVariation, selectedColor)[0]?.path;
+                                if (nextImage) setMainImg(nextImage);
                               }}
                             >
                               {isSelected && <span aria-hidden="true">✓</span>}

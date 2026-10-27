@@ -55,6 +55,9 @@ function publicUrl(path, baseUrl) {
 function imageUrls(product) {
   const candidates = [
     product?.thumbnail_full_url?.path,
+    ...(Array.isArray(product?.variation)
+      ? product.variation.map((variation) => variation?.image_full_url?.path)
+      : []),
     ...(Array.isArray(product?.images_full_url)
       ? product.images_full_url.map((image) => image?.path)
       : []),
