@@ -24,14 +24,38 @@ function moneyBDT(value) {
 
 function parseFaqs(faqs) {
   if (!faqs) return [];
+
+  const decodeList = (value) => {
+    try {
+      let decoded = value;
+
+      for (let depth = 0; depth < 2 && typeof decoded === "string"; depth += 1) {
+        decoded = JSON.parse(decoded);
+      }
+
+      return Array.isArray(decoded) ? decoded : [];
+    } catch {
+      return [];
+    }
+  };
+
   try {
     if (typeof faqs === "string") faqs = JSON.parse(faqs);
-    if (Array.isArray(faqs)) return faqs;
+    if (Array.isArray(faqs)) return decodeList(faqs);
+
     const lang = typeof window !== "undefined" ? (navigator.language?.slice(0,2) || "en") : "en";
-    let arr = [];
-    if (faqs[lang]) arr = JSON.parse(faqs[lang]);
-    else if (faqs.en) arr = JSON.parse(faqs.en);
-    return arr;
+    const preferred = decodeList(faqs?.[lang]);
+    if (preferred.length) return preferred;
+
+    const english = decodeList(faqs?.en);
+    if (english.length) return english;
+
+    for (const value of Object.values(faqs || {})) {
+      const fallback = decodeList(value);
+      if (fallback.length) return fallback;
+    }
+
+    return [];
   } catch {
     return [];
   }
