@@ -9,6 +9,8 @@ const getCorsHeaders = (request) => {
     'http://localhost:3000',
     'https://snapkart.com.bd',
     'https://admin.snapkart.com.bd',
+    'https://commerce.thedotsys.com',
+    'https://admin-commerce.thedotsys.com',
     process.env.NEXT_PUBLIC_API_BASE_URL,
   ].filter(Boolean);
   
@@ -16,7 +18,9 @@ const getCorsHeaders = (request) => {
   const isAllowed = allowedOrigins.some(allowed => origin.includes(allowed) || allowed === origin);
   
   return {
-    'Access-Control-Allow-Origin': isAllowed ? origin : 'https://snapkart.com.bd',
+    'Access-Control-Allow-Origin': isAllowed
+      ? origin
+      : (process.env.NEXT_PUBLIC_SITE_URL || 'https://commerce.thedotsys.com'),
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Allow-Credentials': 'true',
