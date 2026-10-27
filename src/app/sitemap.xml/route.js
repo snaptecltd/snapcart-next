@@ -1,5 +1,5 @@
-import { buildSitemapXml } from "@/app/sitemap/route";
 import { getSitemapEntries } from "@/lib/api/seo.service";
+import { buildSitemapXml } from "@/lib/seo/sitemap-xml";
 
 export async function GET() {
   try {

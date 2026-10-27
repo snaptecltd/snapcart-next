@@ -54,6 +54,7 @@ export default async function Footer() {
             <ul className="list-unstyled small">
               <li><Link href="/page/contact-us" className="text-secondary text-decoration-none">Contact Us</Link></li>
               <li><Link href="/page/faq" className="text-secondary text-decoration-none">FAQs</Link></li>
+              <li><Link href="/sitemap" className="text-secondary text-decoration-none">Sitemap</Link></li>
               <li><Link href="/category?product_type=featured_product" className="text-secondary text-decoration-none">Featured Products</Link></li>
               <li><Link href="/category?product_type=best_selling_products" className="text-secondary text-decoration-none">Best Selling Product</Link></li>
               <li><Link href="/category?product_type=latest_products" className="text-secondary text-decoration-none">Latest Products</Link></li>
