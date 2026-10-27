@@ -65,6 +65,56 @@ const normalizeString = (str) => {
   return String(str || "").toLowerCase().replace(/\s+/g, '');
 };
 
+const getDefaultVariation = (product) => {
+  if (!Array.isArray(product?.variation) || product.variation.length === 0) return null;
+
+  return product.variation.find((variation) => Number(variation?.is_default) === 1)
+    || product.variation[0];
+};
+
+const getDefaultVariationSelection = (product) => {
+  const variation = getDefaultVariation(product);
+  const choiceOptions = Array.isArray(product?.choice_options) ? product.choice_options : [];
+  const colors = Array.isArray(product?.colors) ? product.colors.filter(Boolean) : [];
+  const groups = [
+    ...(colors.length ? [{ type: "color", values: colors }] : []),
+    ...choiceOptions.map((choice) => ({
+      type: "choice",
+      name: choice.name,
+      values: Array.isArray(choice.options) ? choice.options : [],
+    })),
+  ];
+  let matchedSelection = null;
+
+  const findSelection = (index, selected) => {
+    if (matchedSelection) return;
+
+    if (index === groups.length) {
+      const candidateType = selected.map((item) => item.value).join("-");
+      if (normalizeString(candidateType) === normalizeString(variation?.type)) {
+        matchedSelection = selected;
+      }
+      return;
+    }
+
+    groups[index].values.forEach((value) => {
+      findSelection(index + 1, [...selected, { ...groups[index], value }]);
+    });
+  };
+
+  if (variation && groups.length) findSelection(0, []);
+
+  const options = {};
+  let color = null;
+
+  (matchedSelection || []).forEach((item) => {
+    if (item.type === "color") color = item.value;
+    if (item.type === "choice") options[item.name] = item.value;
+  });
+
+  return { variation, color, options };
+};
+
 const isEnabledFlag = (value) => value === true || value === 1 || value === "1" || value === "true";
 
 const categoryLabel = (category, fallback) => {
@@ -92,6 +142,10 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
   // Initialize ALL state with server data immediately - NO loading state
   const [product] = useState(initialProduct);
   const [config] = useState(initialConfig);
+  const initialVariationSelection = useMemo(
+    () => getDefaultVariationSelection(initialProduct),
+    [initialProduct]
+  );
   
   // Initialize main image immediately
   const [mainImg, setMainImg] = useState(() => {
@@ -102,14 +156,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
   
   // Initialize color selection immediately
   const [selectedColor, setSelectedColor] = useState(() => {
-    if (initialProduct?.variation?.length > 0) {
-      const defaultVariation = initialProduct.variation.find(v => Number(v.is_default) === 1) || initialProduct.variation[0];
-      if (defaultVariation) {
-        const colorPart = defaultVariation.type.split("-")[0];
-        const matchedColor = initialProduct.colors?.find(c => normalizeString(c) === normalizeString(colorPart));
-        if (matchedColor) return matchedColor;
-      }
-    }
+    if (initialVariationSelection.color) return initialVariationSelection.color;
     if (initialProduct?.color_images_full_url_for_api?.length) {
       return initialProduct.color_images_full_url_for_api[0].color;
     }
@@ -117,47 +164,12 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
   });
   
   // Initialize options immediately from default variation
-  const [selectedOptions, setSelectedOptions] = useState(() => {
-    const options = {};
-    if (initialProduct?.variation?.length > 0) {
-      const defaultVariation = initialProduct.variation.find(v => Number(v.is_default) === 1) || initialProduct.variation[0];
-      if (defaultVariation && initialProduct.choice_options) {
-        const variationParts = defaultVariation.type.split("-");
-        // Skip first part (color), map remaining to options
-        initialProduct.choice_options.forEach((choice, index) => {
-          const optionIndex = index + 1;
-          if (variationParts[optionIndex]) {
-            options[choice.name] = variationParts[optionIndex];
-          }
-        });
-      }
-    }
-    return options;
-  });
+  const [selectedOptions, setSelectedOptions] = useState(() => initialVariationSelection.options);
   
   // Initialize variation data immediately
-  const [selectedVariationData, setSelectedVariationData] = useState(() => {
-    if (!initialProduct?.variation?.length) return null;
-    
-    const buildVariationType = () => {
-      const parts = [];
-      if (selectedColor) {
-        const colorName = initialProduct.colors?.find(c => normalizeString(c) === normalizeString(selectedColor)) || selectedColor;
-        parts.push(colorName);
-      }
-      if (initialProduct.choice_options) {
-        initialProduct.choice_options.forEach(choice => {
-          if (selectedOptions[choice.name]) {
-            parts.push(selectedOptions[choice.name]);
-          }
-        });
-      }
-      return parts.join("-");
-    };
-    
-    const variationType = buildVariationType();
-    return initialProduct.variation.find(v => v.type === variationType) || initialProduct.variation[0] || null;
-  });
+  const [selectedVariationData, setSelectedVariationData] = useState(
+    () => initialVariationSelection.variation
+  );
   
   const [qty, setQty] = useState(1);
   const [zoom, setZoom] = useState(false);
@@ -290,7 +302,9 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
       };
       
       const variationType = buildVariationType();
-      const variation = initialProduct.variation.find(v => v.type === variationType) || initialProduct.variation[0];
+      const variation = initialProduct.variation.find(
+        v => normalizeString(v.type) === normalizeString(variationType)
+      ) || getDefaultVariation(initialProduct);
       if (variation) setSelectedVariationData(variation);
     }
   }, [selectedColor, selectedOptions, initialProduct]);
@@ -809,14 +823,20 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                       <button
                         key={c.name || idx}
                         type="button"
-                        className={`btn btn-sm border d-flex align-items-center gap-2 ${selectedColor === c.name ? "border-warning" : "border-light"}`}
+                        className="btn d-flex align-items-center justify-content-center gap-2"
+                        aria-pressed={selectedColor === c.name}
                         style={{
-                          background: "#fff",
-                          minWidth: 44,
-                          borderRadius: 20,
-                          fontWeight: 500,
-                          color: "#222",
-                          boxShadow: selectedColor === c.name ? "0 0 0 2px #F67535" : "none",
+                          background: selectedColor === c.name ? "#fff3eb" : "#fff",
+                          minWidth: 96,
+                          minHeight: 46,
+                          padding: "0.65rem 1rem",
+                          border: `2px solid ${selectedColor === c.name ? "#F67535" : "#d8dee8"}`,
+                          borderRadius: 12,
+                          fontSize: "1rem",
+                          lineHeight: 1.2,
+                          fontWeight: 700,
+                          color: selectedColor === c.name ? "#c94d11" : "#1f2937",
+                          boxShadow: selectedColor === c.name ? "0 4px 12px rgba(246, 117, 53, 0.16)" : "none",
                         }}
                         onClick={() => {
                           setSelectedColor(c.name);
@@ -826,8 +846,8 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                         <span
                           style={{
                             display: "inline-block",
-                            width: 18,
-                            height: 18,
+                            width: 20,
+                            height: 20,
                             borderRadius: "50%",
                             background: c.code,
                             border: "1px solid #ddd",
@@ -844,7 +864,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                 <div className="mb-3">
                   {initialProduct.choice_options.map((choice) => (
                     <div key={choice.name} className="mb-3">
-                      <div className="fw-semibold mb-1">{choice.title}:</div>
+                      <div className="fw-bold mb-2">{choice.title}:</div>
                       <div className="d-flex flex-wrap gap-2">
                         {choice.options.map((option) => {
                           const isSelected = selectedOptions[choice.name] === option;
@@ -852,14 +872,20 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                             <button
                               key={option}
                               type="button"
-                              className={`btn btn-sm border ${isSelected ? "border-warning" : "border-light"}`}
+                              className="btn d-inline-flex align-items-center justify-content-center gap-2"
+                              aria-pressed={isSelected}
                               style={{
-                                background: "#fff",
-                                minWidth: 44,
-                                borderRadius: 20,
-                                fontWeight: 500,
-                                color: "#222",
-                                boxShadow: isSelected ? "0 0 0 2px #F67535" : "none",
+                                background: isSelected ? "#fff3eb" : "#fff",
+                                minWidth: 88,
+                                minHeight: 46,
+                                padding: "0.65rem 1rem",
+                                border: `2px solid ${isSelected ? "#F67535" : "#d8dee8"}`,
+                                borderRadius: 12,
+                                fontSize: "1rem",
+                                lineHeight: 1.2,
+                                fontWeight: 700,
+                                color: isSelected ? "#c94d11" : "#1f2937",
+                                boxShadow: isSelected ? "0 4px 12px rgba(246, 117, 53, 0.16)" : "none",
                               }}
                               onClick={() => {
                                 setSelectedOptions(prev => ({
@@ -868,6 +894,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                                 }));
                               }}
                             >
+                              {isSelected && <span aria-hidden="true">✓</span>}
                               {option}
                             </button>
                           );
