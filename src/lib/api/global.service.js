@@ -303,9 +303,42 @@ export async function getStoreDetails(slug) {
   return res.data;
 }
 
-export async function getDynamicPage(slug) {
-  const res = await api.get(`${ENDPOINTS.DYNAMIC_PAGE}?slug=${slug}`);
-  return res.data;
+export async function getDynamicPage(slug, forceRefresh = false) {
+  const normalizedSlug = String(slug || "").trim();
+  if (!normalizedSlug) return null;
+
+  const cacheKey = `business-page-${normalizedSlug}`;
+  if (forceRefresh) {
+    await revalidateUniversalCache(cacheKey);
+  }
+
+  return universalCache(
+    cacheKey,
+    async () => {
+      const res = await api.get(ENDPOINTS.DYNAMIC_PAGE, {
+        params: { slug: normalizedSlug },
+      });
+      return res.data;
+    },
+    [
+      "business-pages",
+      cacheKey,
+      "seo",
+      "seo-business_page",
+      `seo-business_page-${normalizedSlug}`,
+    ],
+    3600
+  );
+}
+
+export async function getBusinessPage(slug, forceRefresh = false) {
+  try {
+    const response = await getDynamicPage(slug, forceRefresh);
+    return response?.data?.page || null;
+  } catch (error) {
+    if (error?.response?.status === 404) return null;
+    throw error;
+  }
 }
 
 export async function submitContactUsForm(data) {

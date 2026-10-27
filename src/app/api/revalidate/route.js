@@ -267,6 +267,7 @@ export async function GET(request) {
       'global-config',
       'footer',
       'business-pages',
+      'seo-business_page',
       'main-banners',
       'marketing-popup-banner',
       'home-block-banner',

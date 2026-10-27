@@ -415,11 +415,11 @@ const handleSubmit = async (e) => {
           />
           <label className="form-check-label" htmlFor="terms">
             I agree to Your{" "}
-            <Link href="/page/terms-and-conditions" className="text-primary">
+            <Link href="/business-page/terms-and-conditions" className="text-primary">
               Terms and condition
             </Link>{" "}
             and{" "}
-            <Link href="/page/privacy-policy" className="text-primary" target="_blank">
+            <Link href="/business-page/privacy-policy" className="text-primary" target="_blank">
               Privacy Policy
             </Link>
           </label>

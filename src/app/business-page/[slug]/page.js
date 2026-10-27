@@ -1,8 +1,17 @@
 import PageContent from "@/app/page/PageContent";
-import { generateDynamicPageMetadata } from "@/lib/utils/metadata";
+import { getBusinessPage } from "@/lib/api/global.service";
+import { generateDynamicPageMetadata, generatePageMetadata } from "@/lib/utils/metadata";
+import { notFound } from "next/navigation";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
+  const page = await getBusinessPage(slug);
+
+  if (page) {
+    return generatePageMetadata(page, {
+      canonical: `/business-page/${slug}`,
+    });
+  }
 
   return generateDynamicPageMetadata(slug, {
     title: slug.replace(/-/g, " "),
@@ -10,10 +19,15 @@ export async function generateMetadata({ params }) {
   });
 }
 
-export default function BusinessPage() {
+export default async function BusinessPage({ params }) {
+  const { slug } = await params;
+  const page = await getBusinessPage(slug);
+
+  if (!page) notFound();
+
   return (
     <section className="py-5">
-      <PageContent />
+      <PageContent page={page} />
     </section>
   );
 }

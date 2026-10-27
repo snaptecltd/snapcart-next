@@ -67,7 +67,7 @@ export default async function Footer() {
             <ul className="list-unstyled small">
               {businessPages.map((page) => (
                 <li key={page.id || page.slug}>
-                  <Link href={`/page/${page.slug}`} className="text-secondary text-decoration-none">
+                  <Link href={`/business-page/${page.slug}`} className="text-secondary text-decoration-none">
                     {page.title}
                   </Link>
                 </li>

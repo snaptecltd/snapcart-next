@@ -3,9 +3,10 @@ export default function SectionTitle({
   highlight = "",
   align = "start", // start | center | end
   className = "",
+  as: Heading = "h2",
 }) {
   return (
-    <h2
+    <Heading
       className={`section-title fw-bold mb-4 text-${align} ${className}`}
     >
       {first}{" "}
@@ -18,6 +19,6 @@ export default function SectionTitle({
       >
         {highlight}
       </span>
-    </h2>
+    </Heading>
   );
 }

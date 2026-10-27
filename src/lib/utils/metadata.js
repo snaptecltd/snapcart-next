@@ -30,6 +30,7 @@ export async function generateMetadata(options = {}) {
   const {
     title,
     description,
+    appendCompany = true,
     images,
     ogType = "website",
     ogTitle,
@@ -49,8 +50,8 @@ export async function generateMetadata(options = {}) {
   } = options;
 
   // Process title
-  const fullTitle = title ? 
-    (title.includes(company) ? title : `${title} | ${company}`) : 
+  const fullTitle = title ?
+    (!appendCompany || title.includes(company) ? title : `${title} | ${company}`) :
     company;
 
   // Process description
@@ -162,19 +163,23 @@ export async function generateCategoryMetadata(category, options = {}) {
  * Generate metadata for blog/pages
  */
 export async function generatePageMetadata(page, options = {}) {
-  const image = page.featured_image?.full_url || options.image;
-  const cleanDescription = page.excerpt?.replace(/<[^>]+>/g, "").slice(0, 160) || 
-                          page.meta_description ||
+  const image = page.banner_full_url?.path ||
+                page.featured_image?.full_url ||
+                options.image;
+  const cleanDescription = page.meta_description ||
+                          page.excerpt?.replace(/<[^>]+>/g, "").slice(0, 160) ||
+                          page.description?.replace(/<[^>]+>/g, "").slice(0, 160) ||
                           options.description;
 
   return generateMetadata({
-    title: page.title,
+    title: page.meta_title || page.title,
     description: cleanDescription,
     images: image ? [image] : [],
     ogType: "article",
     seoType: "business_page",
     slug: page.slug,
     id: page.id,
+    appendCompany: !page.meta_title,
     ...options,
   });
 }
