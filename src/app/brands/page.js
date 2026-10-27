@@ -11,7 +11,7 @@ export async function generateMetadata() {
     { type: "page", page: "brands" },
     {
       title: "Brands",
-      description: "Browse Snapcart products by brand.",
+      description: "Browse Dotcommerce products by brand.",
     }
   );
 }

@@ -42,7 +42,7 @@ export default async function Footer() {
               )}
             </div>
             <h4 className="fw-bold mb-3">
-              {config?.company_name || "Snapcart"}
+              {config?.company_name || "Dotcommerce"}
             </h4>
             <p className="text-secondary small">
               Your trusted online shopping destination for quality products and reliable service.
@@ -157,23 +157,21 @@ export default async function Footer() {
       </div>
 
       <div className="container-fluid bg-light py-2">
-        <div className="text-center">
-          <div className="text-secondary">
-            <Link href="https://snaptec.ltd/portfolio/snapcart" className="text-light text-decoration-none" target="_blank" rel="noopener noreferrer">
-              <img src="/images/snapcart.png" alt="Snapcart Logo" width={84} height={20} style={{ marginBottom: "-2px", height: 20, width: "auto" }} loading="lazy" />
-            </Link>{" "}
-            developed by{" "}
-            <Link href="https://snaptec.ltd" className="text-light text-decoration-none" target="_blank" rel="noopener noreferrer">
-              <img src="/images/snaptec-logo.png" alt="Snaptec Logo" width={92} height={30} style={{ marginBottom: "-2px", height: 30, width: "auto" }} loading="lazy" />
-            </Link>
-          </div>
+        <div className="d-flex flex-wrap align-items-center justify-content-center gap-2 text-secondary">
+          <Link href="/" className="text-decoration-none" aria-label="Dotcommerce home">
+            <img src="/images/dotcommerce-logo.png" alt="Dotcommerce logo" width={210} height={70} style={{ display: "block", height: 28, width: "auto" }} loading="lazy" />
+          </Link>
+          <span>developed by</span>
+          <Link href="https://www.thedotsys.com/" className="text-decoration-none" target="_blank" rel="noopener noreferrer" aria-label="Dotsys website">
+            <img src="/images/dotsys-logo.png" alt="Dotsys logo" width={110} height={30} style={{ display: "block", height: 30, width: "auto" }} loading="lazy" />
+          </Link>
         </div>
       </div>
 
       <div className="container-fluid bg-black py-3">
         <div className="text-center">
           <small className="text-secondary">
-            {config?.company_copyright_text || "\u00a9 2026 Snapcart. All rights reserved."}
+            {config?.company_copyright_text || "\u00a9 2026 Dotcommerce. All rights reserved."}
           </small>
         </div>
       </div>

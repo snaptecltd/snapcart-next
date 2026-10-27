@@ -192,7 +192,7 @@ export function buildProductStructuredData(product, options = {}) {
               itemCondition: "https://schema.org/NewCondition",
               seller: {
                 "@type": "Organization",
-                name: options.companyName || "Snapcart",
+                name: options.companyName || "Dotcommerce",
                 url: baseUrl,
               },
             }

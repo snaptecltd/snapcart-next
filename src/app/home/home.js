@@ -4,7 +4,7 @@ export default function HomePage() {
     <div className="container py-5">
       <Slider />
       <h1>Home Page Contents</h1>
-      <p>This is Snapcart main home content area.</p>
+      <p>This is Dotcommerce main home content area.</p>
       <button className="btn btn-success">
         <i className="fas fa-bag-shopping"></i> Start Shopping
       </button>

@@ -5,7 +5,7 @@ import { generateFAQMetadata } from "@/lib/utils/metadata";
 export async function generateMetadata() {
   return generateFAQMetadata({
     title: "Frequently Asked Questions (FAQ)",
-    description: "Find answers to common questions about Snapcart. Learn about our products, services, shipping, returns, and more.",
+    description: "Find answers to common questions about Dotcommerce. Learn about our products, services, shipping, returns, and more.",
   });
 }
 

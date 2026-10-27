@@ -15,11 +15,11 @@ import { getSeoMetadata } from '@/lib/api/seo.service';
 export const revalidate = 3600;
 
 export async function generateMetadata() {
-  let company = 'Snapcart';
+  let company = 'Dotcommerce';
 
   try {
     const config = await getGlobalConfig();
-    company = config?.company_name || 'Snapcart';
+    company = config?.company_name || 'Dotcommerce';
   } catch (error) {
     console.error('Failed to fetch global config for metadata:', error);
     // Continue with default company name

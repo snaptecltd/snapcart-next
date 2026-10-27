@@ -14,7 +14,7 @@ export async function generateMetadata({ params }) {
     { type: "brand", id },
     {
       title: "Brand Products",
-      description: "Shop products from this brand at Snapcart.",
+      description: "Shop products from this brand at Dotcommerce.",
     }
   );
 }

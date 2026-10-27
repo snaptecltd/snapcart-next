@@ -124,7 +124,7 @@ return (
                                     type="text"
                                     name="email_or_phone"
                                     className={`form-control${errors.email_or_phone ? " is-invalid" : ""}`}
-                                    placeholder="admin@snaptec.ltd"
+                                    placeholder="admin@thedotsys.com"
                                     value={form.email_or_phone}
                                     onChange={handleChange}
                                 />

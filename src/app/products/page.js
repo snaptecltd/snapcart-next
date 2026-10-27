@@ -11,7 +11,7 @@ export async function generateMetadata() {
     { type: "page", page: "products" },
     {
       title: "Products",
-      description: "Shop all Snapcart products.",
+      description: "Shop all Dotcommerce products.",
     }
   );
 }

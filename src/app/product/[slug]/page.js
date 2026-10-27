@@ -20,7 +20,7 @@ export async function generateMetadata({ params }) {
   try {
     const product = await getProductDetails(slug);
     const config = await getGlobalConfig();
-    const company = config?.company_name || 'Snapcart';
+    const company = config?.company_name || 'Dotcommerce';
 
     const image = product.thumbnail_full_url?.path ||
       product.images_full_url?.[0]?.path;
@@ -74,7 +74,7 @@ export default async function ProductPage({ params }) {
 
   const structuredData = buildProductStructuredData(productData, {
     baseUrl: getFrontendBaseUrl(),
-    companyName: configData?.company_name || "Snapcart",
+    companyName: configData?.company_name || "Dotcommerce",
     currency:
       configData?.currency_code ||
       configData?.system_default_currency_code ||

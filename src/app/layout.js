@@ -101,8 +101,11 @@ export async function generateMetadata() {
   return getSeoMetadata(
     { type: "page", page: "default" },
     {
-      title: "Snapcart",
-      description: "Welcome to Snapcart, your one-stop shop for all your needs.",
+      title: "Dotcommerce",
+      description: "Welcome to Dotcommerce, your one-stop shop for all your needs.",
+      icons: {
+        icon: "/images/dotcommerce-favicon.png",
+      },
     }
   );
 }

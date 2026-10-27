@@ -5,7 +5,7 @@ export async function generateMetadata() {
   return generateContactMetadata({
     title: "Contact Us",
     description:
-      "Get in touch with Snapcart for any inquiries, support, or feedback. We're here to help you with your shopping experience.",
+      "Get in touch with Dotcommerce for any inquiries, support, or feedback. We're here to help you with your shopping experience.",
   });
 }
 

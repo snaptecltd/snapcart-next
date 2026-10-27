@@ -4,7 +4,7 @@ import { generateFAQMetadata } from "@/lib/utils/metadata";
 export async function generateMetadata() {
   return generateFAQMetadata({
     title: "Frequently Asked Questions",
-    description: "Find answers to common questions about Snapcart.",
+    description: "Find answers to common questions about Dotcommerce.",
   });
 }
 
