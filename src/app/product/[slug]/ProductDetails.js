@@ -125,19 +125,23 @@ const findColorImage = (product, selectedColor) => {
 
 export const resolveProductGallery = (product, variation, selectedColor) => {
   const variationImage = variation?.image_full_url?.path ? variation.image_full_url : null;
+  const variationImages = Array.isArray(product?.variation)
+    ? product.variation
+        .map((item) => item?.image_full_url)
+        .filter((image) => image?.path)
+    : [];
   const colorImage = findColorImage(product, selectedColor);
   const generalImages = Array.isArray(product?.images_full_url)
     ? product.images_full_url.filter((image) => image?.path)
     : [];
   const thumbnail = product?.thumbnail_full_url?.path ? product.thumbnail_full_url : null;
   const primaryImage = variationImage || colorImage;
-  const candidates = primaryImage
-    ? [primaryImage, ...generalImages]
-    : generalImages.length
-      ? generalImages
-      : thumbnail
-        ? [thumbnail]
-        : [];
+  const galleryImages = [primaryImage, ...variationImages, ...generalImages].filter(Boolean);
+  const candidates = galleryImages.length
+    ? galleryImages
+    : thumbnail
+      ? [thumbnail]
+      : [];
 
   return candidates.filter((image, index, images) => (
     image?.path && images.findIndex((candidate) => candidate?.path === image.path) === index
