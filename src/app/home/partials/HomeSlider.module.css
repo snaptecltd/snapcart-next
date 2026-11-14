@@ -75,11 +75,11 @@
   background: #f3f3f3;
 }
 
-:global(.carousel-control-prev) {
+.customCarouselControl:global(.carousel-control-prev) {
   left: 16px;
 }
 
-:global(.carousel-control-next) {
+.customCarouselControl:global(.carousel-control-next) {
   right: 16px;
 }
 
@@ -110,11 +110,11 @@
     height: 1.75rem;
   }
   
-  :global(.carousel-control-prev) {
+  .customCarouselControl:global(.carousel-control-prev) {
     left: 8px;
   }
   
-  :global(.carousel-control-next) {
+  .customCarouselControl:global(.carousel-control-next) {
     right: 8px;
   }
 }
