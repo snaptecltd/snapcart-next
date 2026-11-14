@@ -1,48 +1,32 @@
+// src/app/home/partials/HomeSlider.js
 "use client";
 
 import Link from "next/link";
-import useSWR from "swr";
-import { getMainBanners } from "@/lib/api/global.service";
 import { useEffect, useRef, useState } from "react";
 import { useSwipeable } from "react-swipeable";
+import styles from "./HomeSlider.module.css"; // Import CSS Module
 
-const fetcher = () => getMainBanners();
-
+// Skeleton component for loading state
 function Skeleton() {
   return (
-    <div className="row g-3 mb-3 align-items-stretch">
+    <div className={styles.homeSliderLayout}>
       {/* LEFT: Skeleton Carousel */}
-      <div className="col-12 col-md-8 col-lg-8 d-flex">
+      <div className={styles.homeSliderMainColumn}>
         <div
-          className="rounded-3 w-100"
-          style={{
-            aspectRatio: "16/7",
-            background: "#f3f3f3",
-            minHeight: 320,
-            height: "100%",
-          }}
+          className={`${styles.homeSliderMain} w-100`}
+          style={{ background: "#f3f3f3" }}
         />
       </div>
       {/* RIGHT: Skeleton Side Banners */}
-      <div className="col-12 col-md-4 col-lg-4 d-flex flex-column gap-3 justify-content-between" style={{ height: "100%" }}>
-        <div className="d-flex flex-column gap-3 h-100" style={{ height: "100%" }}>
+      <div className={styles.homeSliderSideColumn}>
+        <div className={styles.homeSliderSideStack}>
           <div
-            className="rounded-3 w-100 flex-fill"
-            style={{
-              aspectRatio: "16/7",
-              background: "#f3f3f3",
-              minHeight: 0,
-              height: "calc(50% - 0.75rem)",
-            }}
+            className={`${styles.homeSliderSide} w-100 flex-fill`}
+            style={{ background: "#f3f3f3" }}
           />
           <div
-            className="rounded-3 w-100 flex-fill"
-            style={{
-              aspectRatio: "16/7",
-              background: "#f3f3f3",
-              minHeight: 0,
-              height: "calc(50% - 0.75rem)",
-            }}
+            className={`${styles.homeSliderSide} w-100 flex-fill`}
+            style={{ background: "#f3f3f3" }}
           />
         </div>
       </div>
@@ -50,14 +34,12 @@ function Skeleton() {
   );
 }
 
-export default function HomeSlider() {
-  const { data, isLoading } = useSWR("main-banners", fetcher, {
-    revalidateOnFocus: false,
-    dedupingInterval: 1800000, // 30 minutes
-  });
-
+export default function HomeSlider({ initialData }) {
   const [isClient, setIsClient] = useState(false);
+  const [sliders] = useState(initialData?.sliders || []);
+  const [sidebanners] = useState(initialData?.sidebanners || []);
   const carouselRef = useRef(null);
+  const carouselInstanceRef = useRef(null);
 
   // Initialize client-side state
   useEffect(() => {
@@ -66,27 +48,33 @@ export default function HomeSlider() {
 
   // Initialize Bootstrap carousel only on client side
   useEffect(() => {
-    if (!isClient || !carouselRef.current) return;
+    if (!isClient || !carouselRef.current || sliders.length === 0) return;
 
     const initCarousel = async () => {
       const { Carousel } = await import('bootstrap');
       const carouselElement = carouselRef.current;
       
       if (carouselElement) {
-        const carousel = new Carousel(carouselElement, {
+        if (carouselInstanceRef.current) {
+          carouselInstanceRef.current.dispose();
+        }
+        
+        carouselInstanceRef.current = new Carousel(carouselElement, {
           interval: 4000,
           ride: 'carousel'
         });
-        
-        // Cleanup on unmount
-        return () => {
-          carousel.dispose();
-        };
       }
     };
 
     initCarousel();
-  }, [isClient]);
+    
+    return () => {
+      if (carouselInstanceRef.current) {
+        carouselInstanceRef.current.dispose();
+        carouselInstanceRef.current = null;
+      }
+    };
+  }, [isClient, sliders]);
 
   const handlers = useSwipeable({
     onSwipedLeft: () => {
@@ -105,98 +93,62 @@ export default function HomeSlider() {
     preventScrollOnSwipe: true,
   });
 
-  if (isLoading || !data || !data.sliders || !data.sidebanners) {
-    return <Skeleton />;
-  }
-
-  // Handle sliders: can be array or object
-  const sliders = Array.isArray(data.sliders)
-    ? data.sliders
-    : data.sliders
-      ? [data.sliders]
-      : [];
-  const sidebanners = Object.values(data.sidebanners || {}).slice(0, 2);
-
-  // If no banners, show skeleton
-  if (sliders.length === 0 || sidebanners.length < 2) {
+  // Show skeleton if no data
+  const hasNoData = sliders.length === 0 || sidebanners.length < 2;
+  
+  if (hasNoData) {
     return <Skeleton />;
   }
 
   return (
-    <>
-      {/* Custom styles for carousel controls and indicators */}
-      <style jsx>{`
-        .custom-carousel-control {
-          width: 2rem;
-          height: 2rem;
-          background: rgb(255 255 255);
-          border-radius: 50%;
-          top: 50%;
-          transform: translateY(-50%);
-          opacity: 1 !important;
-          box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          border: 1px solid #e0e0e0;
-          transition: background 0.2s;
-        }
-        .custom-carousel-control:hover {
-          background: #f3f3f3;
-        }
-        .carousel-control-prev {
-          left: 16px;
-        }
-        .carousel-control-next {
-          right: 16px;
-        }
-      `}</style>
-      
-      <div className="row g-3 mb-3">
-        {/* LEFT: Carousel */}
-        <div className="col-12 col-md-8 col-lg-8">
-          <div
-            {...handlers}
-            ref={carouselRef}
-            id="homeCarousel"
-            className="carousel slide position-relative"
-            data-bs-ride="carousel"
-            style={{
-              minHeight: "220px",
-              cursor: "grab",
-              userSelect: "none",
-            }}
-          >
-            <div className="carousel-inner rounded-3 h-100">
-              {sliders.map((slide, idx) => (
-                <div
-                  key={idx}
-                  className={`carousel-item${idx === 0 ? " active" : ""} h-100`}
-                >
-                  <Link href={slide.link || "/"} className="d-block h-100">
-                    <div className="position-relative w-100 h-100">
-                      <img
-                        src={slide.photo_full_url?.path || "/slider1.webp"}
-                        alt={slide.title || "Banner"}
-                        className="rounded-3"
-                        style={{
-                          width: "100%",
-                          height: "100%",
-                          objectFit: "cover",
-                          display: "block",
-                        }}
-                        loading="lazy"
-                        onError={(e) => {
-                          e.target.src = "/slider1.webp";
-                        }}
-                      />
-                    </div>
-                  </Link>
-                </div>
-              ))}
-            </div>
+    <div className={styles.homeSliderLayout}>
+      {/* LEFT: Carousel - Full width on mobile */}
+      <div className={styles.homeSliderMainColumn}>
+        <div
+          {...handlers}
+          ref={carouselRef}
+          id="homeCarousel"
+          className={`${styles.homeSliderMain} carousel slide position-relative w-100`}
+          data-bs-ride="carousel"
+          style={{
+            cursor: "grab",
+            userSelect: "none",
+          }}
+        >
+          <div className="carousel-inner h-100">
+            {sliders.map((slide, idx) => (
+              <div
+                key={slide.id || idx}
+                className={`carousel-item${idx === 0 ? " active" : ""} h-100`}
+              >
+                <Link href={slide.url || "/"} className="d-block h-100">
+                  <div className="position-relative w-100 h-100">
+                    <img
+                      src={slide.photo_full_url?.path || slide.image || "/slider1.webp"}
+                      alt={slide.title || "Banner"}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                        display: "block",
+                      }}
+                      width={1280}
+                      height={560}
+                      loading={idx === 0 ? "eager" : "lazy"}
+                      fetchPriority={idx === 0 ? "high" : "auto"}
+                      decoding="async"
+                      onError={(e) => {
+                        e.target.src = "/slider1.webp";
+                      }}
+                    />
+                  </div>
+                </Link>
+              </div>
+            ))}
+          </div>
 
-            {/* Carousel Indicators (dots at the bottom) */}
+          {/* Carousel Indicators */}
+          {sliders.length > 1 && (
             <div className="carousel-indicators">
               {sliders.map((_, idx) => (
                 <button
@@ -210,52 +162,60 @@ export default function HomeSlider() {
                 />
               ))}
             </div>
+          )}
 
-            {/* Custom round and always visible controls */}
-            <button
-              className="carousel-control-prev custom-carousel-control"
-              type="button"
-              data-bs-target="#homeCarousel"
-              data-bs-slide="prev"
-              aria-label="Previous"
-            >
-              <i className="fa-solid fa-chevron-left" style={{ color: "#292929" }}></i>
-            </button>
+          {/* Custom controls with CSS Module */}
+          {sliders.length > 1 && (
+            <>
+              <button
+                className={`carousel-control-prev ${styles.customCarouselControl}`}
+                type="button"
+                data-bs-target="#homeCarousel"
+                data-bs-slide="prev"
+                aria-label="Previous"
+              >
+                <i className="fa-solid fa-chevron-left" style={{ color: "#292929" }}></i>
+              </button>
 
-            <button
-              className="carousel-control-next custom-carousel-control"
-              type="button"
-              data-bs-target="#homeCarousel"
-              data-bs-slide="next"
-              aria-label="Next"
-            >
-              <i className="fa-solid fa-chevron-right" style={{ color: "#292929" }}></i>
-            </button>
-          </div>
+              <button
+                className={`carousel-control-next ${styles.customCarouselControl}`}
+                type="button"
+                data-bs-target="#homeCarousel"
+                data-bs-slide="next"
+                aria-label="Next"
+              >
+                <i className="fa-solid fa-chevron-right" style={{ color: "#292929" }}></i>
+              </button>
+            </>
+          )}
         </div>
+      </div>
 
-        {/* RIGHT: Two Banners */}
-        <div className="col-12 col-md-4 col-lg-4 d-flex flex-column gap-3">
-          <div className="d-flex flex-row flex-md-column gap-3">          
+      {/* RIGHT: Two Banners - Desktop */}
+      {sidebanners.length > 0 && (
+        <div className={styles.homeSliderSideColumn}>
+          <div className={styles.homeSliderSideStack}>          
             {sidebanners.map((banner, idx) => (
               <Link 
-                href={banner.link || "/product/galaxy-watch"} 
-                className="flex-fill" 
+                href={banner.url || "/product/galaxy-watch"} 
+                className="flex-fill d-block" 
                 key={banner.id || idx}
               >
-                <div className="position-relative w-100 home-slider-banner">
+                <div className={`${styles.homeSliderSide} position-relative w-100 home-slider-banner`}>
                   <img
-                    src={banner.photo_full_url?.path || "/side1.webp"}
+                    src={banner.photo_full_url?.path || banner.image || "/side1.webp"}
                     alt={banner.title || "Side Banner"}
-                    className="rounded-3 object-fit-contain"
+                    className="object-fit-contain"
                     style={{
                       width: "100%",
                       height: "100%",
-                      minHeight: "156px",
                       objectFit: "contain",
                       display: "block",
                     }}
+                    width={640}
+                    height={280}
                     loading="lazy"
+                    decoding="async"
                     onError={(e) => {
                       e.target.src = "/side1.webp";
                     }}
@@ -265,7 +225,41 @@ export default function HomeSlider() {
             ))}
           </div>
         </div>
-      </div>
-    </>
+      )}
+      
+      {/* Mobile: Side banners below carousel */}
+      {sidebanners.length > 0 && (
+        <div className={styles.homeSliderMobileBanners}>
+          <div className="row g-3">
+            {sidebanners.map((banner, idx) => (
+              <div className="col-6" key={banner.id || idx}>
+                <Link href={banner.url || "/product/galaxy-watch"}>
+                  <div className={`${styles.homeSliderMobileSide} position-relative w-100`}>
+                    <img
+                      src={banner.photo_full_url?.path || banner.image || "/side1.webp"}
+                      alt={banner.title || "Side Banner"}
+                      style={{
+                        width: "100%",
+                        height: "auto",
+                        aspectRatio: "16/9",
+                        objectFit: "cover",
+                        display: "block",
+                      }}
+                      width={640}
+                      height={360}
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        e.target.src = "/side1.webp";
+                      }}
+                    />
+                  </div>
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

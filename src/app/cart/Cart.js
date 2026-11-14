@@ -280,6 +280,27 @@ export default function Cart() {
     setUpdating((u) => ({ ...u, [item.id]: false }));
   };
 
+  const canOversellCartItem = (item) => {
+    const product = item?.product || item?.product_details || item;
+    const isEnabledFlag = (value) => value === true || value === 1 || value === "1" || value === "true";
+
+    return Boolean(
+      isEnabledFlag(product?.is_snaperp_managed) &&
+      (isEnabledFlag(product?.snaperp_allow_overselling) || isEnabledFlag(product?.allow_overselling)) &&
+      !(
+        isEnabledFlag(product?.snaperp_force_stock_out) ||
+        isEnabledFlag(product?.force_stock_out) ||
+        isEnabledFlag(product?.is_stock_out) ||
+        product?.stock_status === "forced_out"
+      )
+    );
+  };
+
+  const isCartItemAtMax = (item) => {
+    if (canOversellCartItem(item)) return false;
+    return typeof item?.max_quantity === "number" && item.quantity >= item.max_quantity;
+  };
+
   // ==================== Remove item handler ====================
   const handleRemove = async (item) => {
     if (updating[item.id]) return;
@@ -296,10 +317,95 @@ export default function Cart() {
   };
 
   if (loading) return (
-    <div className="container py-5 d-flex justify-content-center align-items-center" style={{ minHeight: "300px", background: "transparent" }}>
-        <div className="spinner-border text-warning" role="status" style={{ width: "3rem", height: "3rem" }}>
-            <span className="visually-hidden">Loading...</span>
-        </div>
+    <div className="container py-5">
+      <style>{`
+        @keyframes cartSkeletonFlush {
+          0% { opacity: 1; }
+          50% { opacity: 0.5; }
+          100% { opacity: 1; }
+        }
+        .cart-skeleton-item {
+          animation: cartSkeletonFlush 1.5s infinite ease-in-out;
+        }
+      `}</style>
+      {/* Desktop Skeleton */}
+      <div className="table-responsive mb-4 d-none d-md-block">
+        <table className="table align-middle mb-0" style={{ minWidth: 700 }}>
+          <thead>
+            <tr className="cart-table-header">
+              <th style={{ width: 120 }}></th>
+              <th></th>
+              <th style={{ width: 180 }}></th>
+              <th style={{ width: 140 }}></th>
+              <th style={{ width: 140 }}></th>
+              <th style={{ width: 60 }}></th>
+            </tr>
+          </thead>
+          <tbody>
+            {[1, 2, 3, 4, 5].map((idx) => (
+              <tr key={idx} className="bg-white cart-skeleton-item">
+                <td>
+                  <div className="bg-light rounded" style={{ width: 60, height: 60 }}></div>
+                </td>
+                <td>
+                  <div className="bg-light rounded mb-2" style={{ height: 16, width: "80%" }}></div>
+                  <div className="bg-light rounded" style={{ height: 12, width: "60%" }}></div>
+                </td>
+                <td>
+                  <div className="bg-light rounded" style={{ height: 36, width: 120, margin: "0 auto" }}></div>
+                </td>
+                <td>
+                  <div className="bg-light rounded" style={{ height: 16, width: "70%" }}></div>
+                </td>
+                <td>
+                  <div className="bg-light rounded" style={{ height: 16, width: "70%" }}></div>
+                </td>
+                <td>
+                  <div className="bg-light rounded" style={{ height: 24, width: 24 }}></div>
+                </td>
+              </tr>
+            ))}
+            {/* Summary rows skeleton */}
+            <tr className="cart-skeleton-item">
+              <td colSpan={4} className="text-end">
+                <div className="bg-light rounded" style={{ height: 16, width: "30%", marginLeft: "auto" }}></div>
+              </td>
+              <td>
+                <div className="bg-light rounded" style={{ height: 16, width: "60%" }}></div>
+              </td>
+              <td></td>
+            </tr>
+            <tr className="cart-skeleton-item">
+              <td colSpan={4} className="text-end">
+                <div className="bg-light rounded" style={{ height: 16, width: "30%", marginLeft: "auto" }}></div>
+              </td>
+              <td>
+                <div className="bg-light rounded" style={{ height: 16, width: "60%" }}></div>
+              </td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {/* Mobile Skeleton */}
+      <div className="d-md-none">
+        {[1, 2, 3, 4, 5].map((idx) => (
+          <div key={idx} className="card mb-3 cart-skeleton-item">
+            <div className="card-body">
+              <div className="row g-3">
+                <div className="col-4">
+                  <div className="bg-light rounded" style={{ height: 100 }}></div>
+                </div>
+                <div className="col-8">
+                  <div className="bg-light rounded mb-2" style={{ height: 16, width: "80%" }}></div>
+                  <div className="bg-light rounded mb-3" style={{ height: 12, width: "60%" }}></div>
+                  <div className="bg-light rounded" style={{ height: 36, width: "60%" }}></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
   
@@ -367,11 +473,11 @@ export default function Cart() {
                       onClick={() => handleUpdateQty(item, item.quantity + 1)}
                       disabled={
                         updating[item.id] ||
-                        (typeof item.product?.current_stock === "number" && item.quantity >= item.product.current_stock) ||
+                        isCartItemAtMax(item) ||
                         item.addons_parent != 0
                       }
                     >
-                      {typeof item.product?.current_stock === "number" && item.quantity >= item.product.current_stock ? "Max" : <i className="fas fa-plus"></i>}
+                      {isCartItemAtMax(item) ? "Max" : <i className="fas fa-plus"></i>}
                     </button>
                   </div>
                 </td>
@@ -460,7 +566,7 @@ export default function Cart() {
                     className="btn btn-outline-secondary"
                     type="button"
                     onClick={() => handleUpdateQty(item, item.quantity - 1)}
-                    disabled={item.quantity <= 1 || updating[item.id] || item.addons_parent != null}
+                    disabled={item.quantity <= 1 || updating[item.id] || item.addons_parent != 0}
                   >
                     <i className="fas fa-minus"></i>
                   </button>
@@ -471,17 +577,18 @@ export default function Cart() {
                     style={{ maxWidth: 40 }}
                     readOnly
                   />
+
                   <button
                     className="btn btn-outline-secondary"
                     type="button"
                     onClick={() => handleUpdateQty(item, item.quantity + 1)}
                     disabled={
                       updating[item.id] ||
-                      (typeof item.product?.current_stock === "number" && item.quantity >= item.product.current_stock) ||
-                      item.addons_parent != null
+                      isCartItemAtMax(item) ||
+                      item.addons_parent != 0
                     }
                   >
-                    {typeof item.product?.current_stock === "number" && item.quantity >= item.product.current_stock ? "Max" : <i className="fas fa-plus"></i>}
+                    {isCartItemAtMax(item) ? "Max" : <i className="fas fa-plus"></i>}
                   </button>
                   <button
                     className="btn btn-link text-danger p-0 ms-2"

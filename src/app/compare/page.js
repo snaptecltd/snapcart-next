@@ -212,7 +212,7 @@ export default function ComparePage() {
                       alt={compare[idx].name}
                       style={{ width: 100, height: 100, objectFit: "contain", borderRadius: 12, background: "#fafafa" }}
                     />
-                    <div className="fw-semibold mt-2 mb-1">{compare[idx].name}</div>
+                    <div className="fw-semibold mt-2 mb-1" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{compare[idx].name}</div>
                     <div className="mb-2">
                       <span className="fw-bold" style={{ fontSize: 18 }}>{moneyBDT(compare[idx].unit_price)}</span>
                       {compare[idx].discount > 0 && (

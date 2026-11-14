@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect } from "react";
-import { usePathname } from "next/navigation";
-import { useGlobalConfig } from "@/context/GlobalConfigContext";
+import { useEffect, useRef } from "react";
 
-export default function FaviconUpdater() {
-  const { data: config } = useGlobalConfig();
-  const pathname = usePathname();
+export default function FaviconUpdater({ faviconPath }) {
+  const previousFaviconRef = useRef(null);
 
   useEffect(() => {
-    const href = config?.company_fav_icon?.path;
-    if (!href) return;
+    if (!faviconPath) return;
+
+    // Only update if favicon has changed
+    if (previousFaviconRef.current === faviconPath) return;
+    previousFaviconRef.current = faviconPath;
 
     let link = document.querySelector("link[rel='icon']");
 
@@ -21,9 +21,8 @@ export default function FaviconUpdater() {
       document.head.appendChild(link);
     }
 
-    link.href = href + "?v=" + Date.now();
-
-  }, [config, pathname]);
+    link.href = faviconPath + "?v=" + Date.now();
+  }, [faviconPath]);
 
   return null;
 }

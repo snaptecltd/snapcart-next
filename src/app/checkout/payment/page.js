@@ -1,6 +1,6 @@
 // checkout/payment/page.js
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "react-toastify";
@@ -11,6 +11,13 @@ import {
   initiateSSLCommerzPayment,
   getOfflinePaymentMethods 
 } from "@/lib/api/global.service";
+import {
+  createMetaEventId,
+  customerUserData,
+  purchaseEventData,
+  purchaseEventId,
+  trackMetaEvent,
+} from "@/lib/meta/pixel";
 
 export default function PaymentPage() {
   const router = useRouter();
@@ -28,6 +35,7 @@ export default function PaymentPage() {
   });
   const [orderNote, setOrderNote] = useState("");
   const [offlinePaymentInputs, setOfflinePaymentInputs] = useState({}); // State to store user inputs for method_informations
+  const checkoutTrackedRef = useRef(false);
 
   // Load cart summary and order note
   useEffect(() => {
@@ -68,6 +76,18 @@ export default function PaymentPage() {
     loadOfflineMethods();
   }, []);
 
+  useEffect(() => {
+    if (checkoutTrackedRef.current || cartSummary.total <= 0) return;
+
+    checkoutTrackedRef.current = true;
+    trackMetaEvent("InitiateCheckout", {
+      value: cartSummary.total,
+      currency: "BDT",
+    }, {
+      eventId: createMetaEventId("InitiateCheckout", "checkout"),
+    });
+  }, [cartSummary.total]);
+
   const getGuestIdFromLocalStorage = () => {
     if (typeof window !== "undefined") {
       return localStorage.getItem("guest_id") || "";
@@ -80,6 +100,33 @@ export default function PaymentPage() {
       return localStorage.getItem("snapcart_token") || "";
     }
     return "";
+  };
+
+  const getGuestAccountPayload = () => {
+    if (typeof window === "undefined" || getTokenFromLocalStorage()) {
+      return {};
+    }
+
+    const shouldCreateAccount = localStorage.getItem("snapcart_guest_create_account") === "1";
+    const password = localStorage.getItem("snapcart_guest_password") || "";
+
+    return shouldCreateAccount
+      ? { is_check_create_account: 1, password }
+      : {};
+  };
+
+  const trackPurchase = (orderIds, shippingAddress = {}) => {
+    const ids = Array.isArray(orderIds) ? orderIds : [];
+    if (!ids.length) return;
+
+    trackMetaEvent("Purchase", purchaseEventData({
+      value: cartSummary.total,
+      currency: "BDT",
+      orderIds: ids,
+    }), {
+      eventId: purchaseEventId(ids),
+      userData: customerUserData(shippingAddress),
+    });
   };
   
   // checkout/payment/page.js - handlePlaceOrder function
@@ -120,6 +167,7 @@ export default function PaymentPage() {
         shipping_method_id: shippingMethodId,
         address_id: shippingId,
         billing_address_id: sameAsShipping ? shippingId : billingId,
+        ...getGuestAccountPayload(),
       };
 
       // Case 1: Cash on Delivery
@@ -129,6 +177,7 @@ export default function PaymentPage() {
         const response = await placeOrder(commonOrderData);
         
         if (response && response.order_ids) {
+          trackPurchase(response.order_ids, shippingAddress);
           toast.success(`Order placed successfully! Order ID: ${response.order_ids.join(", ")}`);
           
           // Clear checkout data
@@ -178,27 +227,41 @@ export default function PaymentPage() {
         const response = await placeOrderByOfflinePayment(offlineOrderData);
         
         if (response && response.messages) {
+          const orderIds = Array.isArray(response.order_ids) ? response.order_ids : [];
+          trackPurchase(orderIds, shippingAddress);
           toast.success(response.messages);
           clearCheckoutLocalStorage();
           
           setTimeout(() => {
-            router.push("/checkout/order-confirmation");
+            router.push(orderIds.length ? `/checkout/order-confirmation?order_ids=${orderIds.join(",")}` : "/checkout/order-confirmation");
           }, 2000);
         }
       }
       
       // Case 3: SSLCommerz (Digital Payment)
       else if (paymentMethod === "ssl_commerz") {
-        console.log("Initiating SSLCommerz payment");
-        
-        // Store all order data for later use
-        const pendingOrderData = {
+        console.log("Creating pending SSLCommerz order");
+
+        const orderResponse = await placeOrderWithDigitalPayment({
           ...commonOrderData,
+          payment_method: "ssl_commerz",
+        });
+
+        if (!orderResponse?.order_ids?.length) {
+          throw new Error(orderResponse?.message || "Failed to create pending order");
+        }
+
+        const safePendingOrderData = { ...commonOrderData };
+        delete safePendingOrderData.password;
+        const pendingOrderData = {
+          ...safePendingOrderData,
+          order_ids: orderResponse.order_ids,
           customer_info: {
             name: shippingAddress.contact_person_name || "Customer",
             email: shippingAddress.email || "customer@example.com",
             phone: shippingAddress.phone || "01XXXXXXXXX"
           },
+          meta_purchase_event_id: purchaseEventId(orderResponse.order_ids),
           amount: cartSummary.total,
           currency: "BDT"
         };
@@ -207,16 +270,14 @@ export default function PaymentPage() {
 
         // Prepare payment data
         const paymentData = {
-          order_id: "TXN_" + Date.now(),
+          order_ids: orderResponse.order_ids,
           amount: cartSummary.total,
           currency: "BDT",
           customer_name: shippingAddress.contact_person_name || "Customer",
           customer_email: shippingAddress.email || "customer@example.com",
           customer_phone: shippingAddress.phone || "01XXXXXXXXX",
-          // Include all order data
-          ...commonOrderData,
           guest_id: getGuestIdFromLocalStorage(),
-          token: getTokenFromLocalStorage()
+          token: getTokenFromLocalStorage(),
         };
 
         console.log("Payment data:", paymentData);
@@ -225,6 +286,11 @@ export default function PaymentPage() {
           const sslResponse = await initiateSSLCommerzPayment(paymentData);
           
           if (sslResponse && sslResponse.payment_url) {
+            localStorage.setItem("pending_order_data", JSON.stringify({
+              ...pendingOrderData,
+              transaction_id: sslResponse.transaction_id,
+              order_ids: sslResponse.order_ids || orderResponse.order_ids,
+            }));
             console.log("Redirecting to SSLCommerz:", sslResponse.payment_url);
             window.location.href = sslResponse.payment_url;
           } else {
@@ -259,7 +325,9 @@ const clearCheckoutLocalStorage = () => {
     "snapcart_cart_total",
     "snapcart_checkout_shipping_address",
     "snapcart_checkout_billing_address",
-    "pending_order_data"
+    "pending_order_data",
+    "snapcart_guest_create_account",
+    "snapcart_guest_password"
   ];
   
   keys.forEach(key => localStorage.removeItem(key));

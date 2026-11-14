@@ -1,46 +1,24 @@
+// src/app/home/partials/NewArrivalProducts.js
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import useSWR from "swr";
-import ProductCard from "@/components/product/ProductCard"; // Assuming this is the default product card
+import { useRef } from "react";
+import ProductCard from "@/components/product/ProductCard";
 import SectionTitle from "@/components/html/SectionTitle";
-import { getNewArrivalProducts } from "@/lib/api/global.service";
 
-export default function NewArrivalProducts() {
-  const [products, setProducts] = useState([]);
-  const [mounted, setMounted] = useState(false);
+export default function NewArrivalProducts({ initialProducts = [] }) {
   const sliderRef = useRef(null);
-  useEffect(() => setMounted(true), []);
-
-  // Fetch the New Arrival products data
-  const { data, error, isLoading } = useSWR(
-    "new-arrival-products",
-    getNewArrivalProducts,
-    {
-      revalidateOnFocus: false,
-      dedupingInterval: 1000 * 60 * 30, // 30 mins cache
-    }
-  );
-
-  useEffect(() => {
-    if (data) {
-      setProducts(data.products); // Assign the array of products to the state
-    }
-  }, [data]);
 
   const scrollByCards = (dir = 1) => {
     const el = sliderRef.current;
     if (!el) return;
-    // visible width অনুযায়ী scroll
     const amount = Math.round(el.clientWidth * 0.9) * dir;
     el.scrollBy({ left: amount, behavior: "smooth" });
   };
 
-  // Handle loading, error, or no data
-  if (!mounted) return null;
-  if (isLoading) return null;
-  if (error) return <div>Error fetching data</div>;
-  if (!products || products.length === 0) return <div>No products found</div>;
+  // If no products, don't render
+  if (!initialProducts || initialProducts.length === 0) {
+    return null;
+  }
 
   return (
     <section className="py-4 py-md-5">
@@ -49,7 +27,6 @@ export default function NewArrivalProducts() {
         <div className="d-flex justify-content-between align-items-center mb-4">
           <SectionTitle first="New" highlight="Arrivals" />
 
-          {/* You can add additional controls like left and right arrows here */}
           <div className="d-flex gap-2">
             <button
               type="button"
@@ -79,7 +56,7 @@ export default function NewArrivalProducts() {
           }}
           ref={sliderRef}
         >
-          {products.map((product) => (
+          {initialProducts.map((product) => (
             <div
               key={`product-${product.id}`}
               style={{
@@ -93,6 +70,26 @@ export default function NewArrivalProducts() {
           ))}
         </div>
       </div>
+
+      <style>{`
+        .hide-scrollbar {
+          scrollbar-width: thin;
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+          height: 6px;
+        }
+        .hide-scrollbar::-webkit-scrollbar-track {
+          background: #f1f1f1;
+          border-radius: 10px;
+        }
+        .hide-scrollbar::-webkit-scrollbar-thumb {
+          background: #888;
+          border-radius: 10px;
+        }
+        .hide-scrollbar::-webkit-scrollbar-thumb:hover {
+          background: #555;
+        }
+      `}</style>
     </section>
   );
 }

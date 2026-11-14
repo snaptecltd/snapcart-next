@@ -52,22 +52,19 @@ return (
         <div className="row mt-4">
             <div className="col-12">
                 <div className="rounded overflow-hidden shadow-sm" style={{ minHeight: 300 }}>
-                    {store.map_embed_url ? (
-                        <div
-                            dangerouslySetInnerHTML={{ __html: store.map_embed_url }}
-                            style={{ width: "100%", height: 340 }}
+                    {store.map_embeded ? (
+                        <div 
+                            dangerouslySetInnerHTML={{ 
+                                __html: store.map_embeded.replace(
+                                    /<iframe/,
+                                    '<iframe style="width:100%; height:340px; border:0;"'
+                                ) 
+                            }} 
                         />
                     ) : (
-                        <iframe
-                            src="https://www.google.com/maps/embed?pb=!1m16!1m12!1m3!1d4754.142502477342!2d90.4236292230589!3d23.8152829409139!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!2m1!1smap!5e1!3m2!1sen!2sbd!4v1769681965822!5m2!1sen!2sbd"
-                            width="100%"
-                            height="340"
-                            style={{ border: 0 }}
-                            allowFullScreen=""
-                            loading="lazy"
-                            referrerPolicy="no-referrer-when-downgrade"
-                            title="Store Location Map"
-                        ></iframe>
+                        <div className="d-flex align-items-center justify-content-center bg-light" style={{ height: 340 }}>
+                            No map available
+                        </div>
                     )}
                 </div>
             </div>

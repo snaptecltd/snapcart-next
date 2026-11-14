@@ -1,0 +1,41 @@
+name: Deploy RSM International Frontend
+
+on:
+  push:
+    branches:
+      - rsm-international
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to VPS
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.RSM_SSH_HOST }}
+          username: ${{ secrets.RSM_SSH_USER }}
+          key: ${{ secrets.RSM_SSH_PRIVATE_KEY }}
+          port: ${{ secrets.RSM_SSH_PORT }}
+          script: |
+            set -e
+
+            export PATH=$PATH:/usr/local/bin:/usr/bin:/home/rsmcom/.npm-global/bin
+
+            cd /home/rsmcom/snapcart-frontend
+
+            echo "Pulling latest code..."
+            git fetch origin rsm-international
+            git reset --hard origin/rsm-international
+
+            npm install
+
+            rm -rf .next
+
+            npm run build
+
+            fuser -k 30000/tcp || true
+
+            nohup npm run start > app.log 2>&1 &
+
+            echo "Deployment completed successfully."

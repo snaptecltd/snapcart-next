@@ -1,10 +1,10 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { resetForgotPassword } from "@/lib/api/global.service";
 import { toast } from "react-toastify";
 
-export default function ResetPasswordPage() {
+function ResetPasswordContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const email = searchParams.get("email") || "";
@@ -18,7 +18,7 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    setForm(f => ({ ...f, email }));
+    setForm((f) => ({ ...f, email }));
   }, [email]);
 
   const validate = () => {
@@ -33,8 +33,8 @@ export default function ResetPasswordPage() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setForm(f => ({ ...f, [name]: value }));
-    setErrors(e => ({ ...e, [name]: undefined }));
+    setForm((f) => ({ ...f, [name]: value }));
+    setErrors((e) => ({ ...e, [name]: undefined }));
   };
 
   const handleSubmit = async (e) => {
@@ -70,12 +70,7 @@ export default function ResetPasswordPage() {
             <form onSubmit={handleSubmit}>
               <div className="mb-3">
                 <label className="form-label fw-semibold">Email</label>
-                <input
-                  type="email"
-                  className="form-control"
-                  value={form.email}
-                  readOnly
-                />
+                <input type="email" className="form-control" value={form.email} readOnly />
               </div>
               <div className="mb-3">
                 <label className="form-label fw-semibold">OTP</label>
@@ -124,5 +119,19 @@ export default function ResetPasswordPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="container py-5 text-center">
+          <div className="spinner-border text-primary" />
+        </div>
+      }
+    >
+      <ResetPasswordContent />
+    </Suspense>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
-import useSWR from "swr";
-import { getCompanyLiabilities } from "@/lib/api/global.service";
+import { useState } from "react";
 
 // icon map based on item keys from API
 const ICON_MAP = {
@@ -15,21 +14,10 @@ const ICON_MAP = {
   after_sell: "fa-headset",
 };
 
-export default function CompanyLiability() {
-  const { data, error, isLoading } = useSWR(
-    "company-liabilities",
-    getCompanyLiabilities,
-    {
-      revalidateOnFocus: false,
-      dedupingInterval: 1000 * 60 * 30, // 30 min cache
-    }
-  );
-
-  const list = Array.isArray(data) ? data : data?.data ?? [];
-  const items = list.filter((x) => Number(x.status) === 1);
-
-  if (isLoading) return null; // skeleton can be added here
-  if (error) return null;
+export default function CompanyLiability({ initialData }) {
+  const [items] = useState(initialData?.items || []);
+  
+  // If no items, don't render
   if (!items.length) return null;
 
   return (
@@ -37,13 +25,13 @@ export default function CompanyLiability() {
       <div className="container p-0">
         {/* Outer rounded box */}
         <div className="border rounded-3 bg-gray px-3 px-md-4 py-4 shadow-sm">
-          <div className="d-flex flex-wrap align-items-center justify-content-center justify-content-md-between gap-3 gap-md-4">
+          <div className="d-flex flex-column flex-md-row flex-wrap align-items-start justify-content-start justify-content-md-between gap-3 gap-md-4">
             {items.map((it, idx) => {
               const icon = ICON_MAP[it.item] || "fa-star";
 
               return (
                 <div
-                  key={`${it.item}-${idx}`}
+                  key={`${it.item}-${it.id || idx}`}
                   className="d-flex align-items-center gap-2 gap-md-3"
                   style={{ minWidth: "220px" }}
                 >
@@ -56,18 +44,17 @@ export default function CompanyLiability() {
                       flex: "0 0 40px",
                     }}
                   >
-                    {/* if image from api then can show here iamge */}
                     {it.image ? (
-                      // if image is external/local then next/image na diye simple img is safe
                       <img
                         src={it.image}
                         alt={it.title || "icon"}
                         width="22"
                         height="22"
                         style={{ objectFit: "contain" }}
+                        loading="lazy"
                       />
                     ) : (
-                      <i className={`fa-solid ${icon}`} />
+                      <i className={`fa-solid ${icon}`} style={{ fontSize: "18px" }} />
                     )}
                   </span>
 

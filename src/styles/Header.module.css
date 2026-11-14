@@ -36,6 +36,42 @@
   color: #F67535!important;
 }
 
+.categoryDropdown {
+  position: relative;
+}
+
+.categoryDropdown:hover > .categoryDropdownMenu,
+.categoryDropdown:focus-within > .categoryDropdownMenu {
+  display: block;
+}
+
+.categoryDropdownMenu {
+  margin-top: 0;
+}
+
+.categoryNavCollapsed .categoryDropdownMenu,
+.categoryNavCollapsed .categorySubmenuMenu {
+  display: none !important;
+}
+
+.categorySubmenu {
+  position: relative;
+}
+
+.categorySubmenu > .categorySubmenuMenu,
+.categorySubmenu > .categorySubmenuMenu[data-bs-popper] {
+  position: absolute !important;
+  inset: 0 auto auto 100% !important;
+  margin: 0 !important;
+  transform: none !important;
+  z-index: 1001;
+}
+
+.categorySubmenu:hover > .categorySubmenuMenu,
+.categorySubmenu:focus-within > .categorySubmenuMenu {
+  display: block;
+}
+
 .icon_btn {
   width: 40px;
   height: 40px;

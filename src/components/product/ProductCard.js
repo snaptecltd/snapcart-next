@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { addToCart, addToWishlist, removeFromWishlist } from "@/lib/api/global.service";
+import { addToWishlist, removeFromWishlist } from "@/lib/api/global.service";
 import { toast } from "react-toastify";
+import { getDisplayProductData } from "@/utils/productDisplay";
 
 function moneyBDT(value) {
   const n = Number(value || 0);
@@ -14,37 +15,17 @@ export default function ProductCard({ product }) {
   if (!product) return null;
 
   const href = `/product/${product.slug}`;
-  const thumb = product?.thumbnail_full_url?.path;
   const name = product?.name || "Product";
-  // --- Variation-aware price/discount logic ---
-  let unit_price = product?.unit_price ?? 0;
-  let discount = product?.discount ?? 0;
-  let discountType = product?.discount_type;
-  let price = unit_price;
-  let oldPrice = null;
-  let saveText = null;
-  let currentStock = product?.current_stock ?? 0;
-  // If product has variations, use first variation for price/discount
-  if (Array.isArray(product?.variation) && product.variation.length > 0) {
-    const v = product.variation[0];
-    unit_price = v.price;
-    discount = v.discount;
-    discountType = v.discount_type;
-    currentStock = v.qty; // override stock if variation has its own stock
-  }
-  price = unit_price;
-  oldPrice = null;
-  if (discountType === "flat" && discount > 0) {
-    oldPrice = unit_price;
-    price = unit_price - discount;
-    saveText = `${moneyBDT(discount)} OFF`;
-  } else if (discountType === "percent" && discount > 0) {
-    oldPrice = unit_price;
-    price = unit_price - Math.round(unit_price * discount / 100);
-    saveText = `${discount}% OFF`;
-  }
 
-  // Wishlist logic
+  const display = getDisplayProductData(product);
+
+  const price = display?.price ?? 0;
+  const oldPrice = display?.oldPrice;
+  const saveText = display?.saveText;
+  const isSellable = Boolean(display?.isSellable);
+  const isBackorder = Boolean(display?.isBackorder);
+  const thumb = display?.image;
+
   const [wishlisted, setWishlisted] = useState(false);
   const [wishlistLoading, setWishlistLoading] = useState(false);
 
@@ -60,18 +41,26 @@ export default function ProductCard({ product }) {
   const handleWishlist = async (e) => {
     e.preventDefault();
     if (wishlistLoading) return;
-    const token = typeof window !== "undefined" ? localStorage.getItem("snapcart_token") : null;
+
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("snapcart_token")
+        : null;
+
     if (!token) {
       toast.info("Please login to add to wishlist.");
       return;
     }
+
     setWishlistLoading(true);
+
     try {
       let wishlist = [];
       try {
         const stored = localStorage.getItem("snapcart_wishlist");
         if (stored) wishlist = JSON.parse(stored);
       } catch {}
+
       if (wishlisted) {
         await removeFromWishlist(product.id);
         setWishlisted(false);
@@ -83,25 +72,19 @@ export default function ProductCard({ product }) {
         if (!wishlist.includes(product.id)) wishlist.push(product.id);
         toast.success("Added to wishlist!");
       }
+
       localStorage.setItem("snapcart_wishlist", JSON.stringify(wishlist));
     } catch {
       toast.error("Failed to update wishlist.");
     }
+
     setWishlistLoading(false);
   };
 
   return (
-    <div
-      className="card h-100 card-shadow border rounded-3xl overflow-hidden position-relative"
-      style={{
-        width: "100%",
-        margin: "0 auto",
-        boxSizing: "border-box",
-      }}
-    >
-      {/* Stock Out Ribbon */}
-      {currentStock < 1 && (
-        <div className="shadow"
+    <div className="card h-100 border rounded-4 overflow-hidden position-relative">
+      {!isSellable && (
+        <div
           style={{
             position: "absolute",
             top: 25,
@@ -115,29 +98,48 @@ export default function ProductCard({ product }) {
             zIndex: 2,
             fontSize: 11,
             padding: "4px 0",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
-            letterSpacing: 1,
           }}
         >
-          <i className="fas fa-box-open me-1"></i>
           STOCK OUT
+        </div>
+      )}
+      {isBackorder && (
+        <div
+          style={{
+            position: "absolute",
+            top: 16,
+            right: 12,
+            background: "#2563EB",
+            color: "#fff",
+            borderRadius: 999,
+            fontWeight: 700,
+            zIndex: 2,
+            fontSize: 11,
+            padding: "5px 10px",
+          }}
+        >
+          BACKORDER
         </div>
       )}
 
       <Link href={href} className="text-decoration-none text-dark">
         <div className="p-3">
-          <div className="bg-white rounded-4 d-flex align-items-center justify-content-center">
+          <div className="product-card-image-frame bg-white rounded-4 d-flex align-items-center justify-content-center">
             {thumb ? (
               <img
                 src={thumb}
                 alt={name}
+                width={220}
+                height={220}
                 style={{
                   maxWidth: "100%",
                   maxHeight: "100%",
                   objectFit: "contain",
                   width: "90%",
+                  height: "auto",
                 }}
                 loading="lazy"
+                decoding="async"
               />
             ) : (
               <div className="border rounded-3 w-100 h-100" />
@@ -145,39 +147,36 @@ export default function ProductCard({ product }) {
           </div>
 
           <div className="mt-3">
-            <div
-              className="fw-semibold"
-              style={{
-                wordBreak: "break-word",
-                fontSize: 16,
-                lineHeight: "1.2",
-              }}
-            >
+            <div className="fw-semibold clamp-2" style={{ fontSize: 16, minHeight: 44 }}>
               {name}
-            </div>
-
-            <div className="mt-2 fw-bold" style={{ fontSize: 16 }}>
-              {moneyBDT(price)}
-            </div>
-
-            <div className="d-flex align-items-center gap-1 mt-2">
-              {oldPrice ? (
-                <div className="text-muted text-decoration-line-through small">
-                  {moneyBDT(oldPrice)}
-                </div>
-              ) : null}
-
-              {saveText ? (
-                <span className="badge rounded-pill text-success px-3 py-2" style={{ background: "#DCFCE7" }}>
-                  {saveText}
-                </span>
-              ) : null}
             </div>
           </div>
         </div>
       </Link>
 
-      {/* Wishlist Heart Floating Top Left */}
+      <div className="mt-auto px-3 pb-3">
+        <div className="fw-bold" style={{ fontSize: 16 }}>
+          {moneyBDT(price)}
+        </div>
+
+        <div className="d-flex align-items-center gap-2 mt-2">
+          {oldPrice && (
+            <div className="text-muted text-decoration-line-through small">
+              {moneyBDT(oldPrice)}
+            </div>
+          )}
+
+          {saveText && (
+            <span
+              className="badge rounded-pill text-success px-1 py-2"
+              style={{ background: "#DCFCE7" }}
+            >
+              {saveText}
+            </span>
+          )}
+        </div>
+      </div>
+
       <button
         className="btn btn-light border-0 position-absolute"
         style={{
@@ -191,9 +190,7 @@ export default function ProductCard({ product }) {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.07)",
         }}
-        title={wishlisted ? "Wishlisted" : "Add to wishlist"}
         onClick={handleWishlist}
         disabled={wishlistLoading}
       >
@@ -201,8 +198,7 @@ export default function ProductCard({ product }) {
           className={`fa${wishlisted ? "s" : "r"} fa-heart`}
           style={{
             color: wishlisted ? "#F67535" : "#bbb",
-            fontSize: 20,
-            transition: "color 0.2s",
+            fontSize: 18,
           }}
         ></i>
       </button>

@@ -4,7 +4,9 @@ const { PREFIX } = API_CONFIG;
 
 export const ENDPOINTS = {
   GET_GUEST_ID: `${PREFIX}/get-guest-id`,
+  VISITOR_TRACK: `${PREFIX}/visitors/track`,
   GET_MAIN_BANNERS: `${PREFIX}/get-main-banners`,
+  GET_MARKETING_POPUP_BANNER: `${PREFIX}/get-marketing-popup-banner`,
   NAV_CATEGORIES: `${PREFIX}/nav-categories`,
   CONFIG: `${PREFIX}/config`,
   COMPANY_LIABILITIES: `${PREFIX}/company-reliability`,
@@ -23,12 +25,23 @@ export const ENDPOINTS = {
   DYNAMIC_PAGE: `${PREFIX}/page`,
   CONTACT_US: `${PREFIX}/contact-us`,
   FAQ: `${PREFIX}/faq`,
+  BUSINESS_PAGES: `${PREFIX}/business-pages`,
   PRE_ORDER: `${PREFIX}/preorders/create`,
   TRENDING_SEARCHES: `${PREFIX}/products/most-searching`,
   LIGHT_SEARCHED_PRODUCTS: `${PREFIX}/products/light-search`,
   PRODUCT_FILTER: `${PREFIX}/products/search`,
   PRODUCT_DETAILS: `${PREFIX}/products/details`,
   RELATED_PRODUCTS: `${PREFIX}/products/related-products`,
+
+  // seo and marketing endpoints
+  SEO_SETTINGS: `${PREFIX}/seo/settings`,
+  SEO_HEAD: `${PREFIX}/seo/head`,
+  SEO_WEBMASTER_TOOLS: `${PREFIX}/seo/webmaster-tools`,
+  SEO_ROBOTS_TXT: `${PREFIX}/seo/robots.txt`,
+  SEO_SITEMAP: `${PREFIX}/seo/sitemap`,
+  SEO_ROBOTS_META: `${PREFIX}/seo/robots-meta`,
+  SEO_MARKETING_TOOLS: `${PREFIX}/seo/marketing-tools`,
+  META_CONVERSIONS_EVENT: `${PREFIX}/meta/conversions/event`,
 
   // auth endpoints 
   AUTH_REGISTER: `${PREFIX}/auth/register`,
@@ -114,6 +127,6 @@ export const ENDPOINTS = {
   SSLCOMMERZ_CANCELED: `${PREFIX}/digital-payment/sslcommerz/canceled`,
   SSLCOMMERZ_CHECK_STATUS: `${PREFIX}/digital-payment/sslcommerz/check-status`,
   
-  ORDER_PLACE_WITH_DIGITAL: `${PREFIX}/customer/order/place-with-digital-payment`,
+  ORDER_PLACE_WITH_DIGITAL: `${PREFIX}/customer/order/place/place-with-digital-payment`,
   
 };

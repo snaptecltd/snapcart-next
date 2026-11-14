@@ -1,64 +1,225 @@
+// src/lib/api/global.service.js
 import { api } from "./client";
 import { ENDPOINTS } from "./endpoints";
+import { universalCache, revalidateUniversalCache } from "../cache/universal-cache";
+
+
+// Export revalidation function
+export function revalidateCustomTag(tag) {
+  const keys = tagToKeys.get(tag);
+  let clearedCount = 0;
+  
+  if (keys) {
+    console.log(`[Clearing cache] Found ${keys.size} entries for tag: ${tag}`);
+    for (const key of keys) {
+      cache.delete(key);
+      console.log(`  Deleted: ${key}`);
+      clearedCount++;
+    }
+    tagToKeys.delete(tag);
+  } else {
+    console.log(`[Clearing cache] No entries found for tag: ${tag}`);
+  }
+  
+  return { success: true, cleared: clearedCount };
+}
+
+// Export cache stats
+export function getCustomCacheStats() {
+  return {
+    totalEntries: cache.size,
+    tags: Array.from(tagToKeys.keys()).map(tag => ({
+      tag,
+      count: tagToKeys.get(tag).size
+    }))
+  };
+}
 
 export async function getGuestId() {
   const res = await api.get(ENDPOINTS.GET_GUEST_ID);
   return res.data;
 }
 
+export async function trackVisitor(payload) {
+  const res = await api.post(ENDPOINTS.VISITOR_TRACK, payload, {
+    timeout: 5000,
+  });
+  return res.data;
+}
+
+export async function sendMetaConversionEvent(payload) {
+  const res = await api.post(ENDPOINTS.META_CONVERSIONS_EVENT, payload, {
+    timeout: 10000,
+  });
+  return res.data;
+}
+
+// ISR enabled functions using universal cache
+export async function getNavCategories(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('nav-categories');
+  }
+  
+  return universalCache(
+    'nav-categories',
+    async () => {
+      const res = await api.get(ENDPOINTS.NAV_CATEGORIES);
+      return res.data;
+    },
+    ['nav-categories'],
+    3600
+  );
+}
+
+export async function getGlobalConfig(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('global-config');
+  }
+  
+  return universalCache(
+    'global-config',
+    async () => {
+      const res = await api.get(ENDPOINTS.CONFIG);
+      return res.data;
+    },
+    ['global-config'],
+    3600
+  );
+}
+
+export async function getMainBanners(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('main-banners');
+  }
+  
+  return universalCache(
+    'main-banners',
+    async () => {
+      const res = await api.get(ENDPOINTS.GET_MAIN_BANNERS);
+      return res.data;
+    },
+    ['main-banners'],
+    3600
+  );
+}
+
+export async function getMarketingPopupBanner(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('marketing-popup-banner');
+  }
+
+  return universalCache(
+    'marketing-popup-banner',
+    async () => {
+      const res = await api.get(ENDPOINTS.GET_MARKETING_POPUP_BANNER);
+      return res.data;
+    },
+    ['marketing-popup-banner'],
+    3600
+  );
+}
+
 /* =========================
-   NAV
+   ISR enabled function for COMPANY LIABILITES
 ========================= */
-export async function getNavCategories() {
-  const res = await api.get(ENDPOINTS.NAV_CATEGORIES);
-  return res.data;
+export async function getCompanyLiabilities(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('company-liabilities');
+  }
+  
+  return universalCache(
+    'company-liabilities',
+    async () => {
+      const res = await api.get(ENDPOINTS.COMPANY_LIABILITIES);
+      return res.data;
+    },
+    ['company-liabilities'],
+    3600
+  );
 }
 
-export async function getMainBanners() {
-  const res = await api.get(ENDPOINTS.GET_MAIN_BANNERS);
-  return res.data;
+// Keep only ISR for featured products
+export async function getFeaturedProducts(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('featured-products');
+  }
+  
+  return universalCache(
+    'featured-products',
+    async () => {
+      const res = await api.get(ENDPOINTS.PRODUCTS_FEATURED);
+      return res.data;
+    },
+    ['featured-products'],
+    3600
+  );
 }
 
-/* =========================
-   GLOBAL CONFIG
-========================= */
-export async function getGlobalConfig() {
-  const res = await api.get(ENDPOINTS.CONFIG);
-  return res.data;
+// ISR enabled functions for product tabs
+export async function getBestSellingProducts(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('best-selling-products');
+  }
+
+  return universalCache(
+    'best-selling-products',
+    async () => {
+      const res = await api.get(ENDPOINTS.PRODUCTS_BEST_SELLINGS);
+      return res.data;
+    },
+    ['best-selling-products', 'products'],
+    3600
+  );
 }
 
-/* =========================
-   COMPANY LIABILITES
-========================= */
-export async function getCompanyLiabilities() {
-  const res = await api.get(ENDPOINTS.COMPANY_LIABILITIES);
-  return res.data;
+export async function getTopRatedProducts(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('top-rated-products');
+  }
+
+  return universalCache(
+    'top-rated-products',
+    async () => {
+      const res = await api.get(ENDPOINTS.PRODUCTS_TOP_RATED);
+      return res.data;
+    },
+    ['top-rated-products', 'products'],
+    3600
+  );
 }
 
-
-export async function getFeaturedProducts() {
-  const res = await api.get(ENDPOINTS.PRODUCTS_FEATURED);
-  return res.data;
+// ISR enabled function for Deal of the Day
+export async function getDealOfTheDay(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('deal-of-the-day');
+  }
+  
+  return universalCache(
+    'deal-of-the-day',
+    async () => {
+      const res = await api.get(ENDPOINTS.DEAL_OF_THE_DAY);
+      return res.data;
+    },
+    ['deal-of-the-day'],
+    3600
+  );
 }
 
-export async function getBestSellingProducts() {
-  const res = await api.get(ENDPOINTS.PRODUCTS_BEST_SELLINGS);
-  return res.data;
-}
-
-export async function getTopRatedProducts() {
-  const res = await api.get(ENDPOINTS.PRODUCTS_TOP_RATED);
-  return res.data;
-}
-
-export async function getDealOfTheDay() {
-  const res = await api.get(ENDPOINTS.DEAL_OF_THE_DAY);
-  return res.data;
-}
-
-export async function getNewArrivalProducts() {
-  const res = await api.get(ENDPOINTS.PRODUCTS_NEW_ARRIVALS);
-  return res.data;
+// ISR enabled function for New Arrival Products
+export async function getNewArrivalProducts(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('new-arrival-products');
+  }
+  
+  return universalCache(
+    'new-arrival-products',
+    async () => {
+      const res = await api.get(ENDPOINTS.PRODUCTS_NEW_ARRIVALS);
+      return res.data;
+    },
+    ['new-arrival-products'],
+    3600
+  );
 }
 
 export async function getTelephoneCountryCodes() {
@@ -66,24 +227,70 @@ export async function getTelephoneCountryCodes() {
   return res.data;
 }
   
-export async function getFeaturedDealProducts() {
-  const res = await api.get(ENDPOINTS.PRODUCTS_FEATURE_DEAL_PRODUCTS);
-  return res.data;
+export async function getFeaturedDealProducts(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('featured-deal-products');
+  }
+
+  return universalCache(
+    'featured-deal-products',
+    async () => {
+      const res = await api.get(ENDPOINTS.PRODUCTS_FEATURE_DEAL_PRODUCTS);
+      return res.data;
+    },
+    ['featured-deal-products', 'products'],
+    3600
+  );
 }
   
-export async function getHomeBlockBanner() {
-  const res = await api.get(ENDPOINTS.HOME_BLOCK_BANNERS);
-  return res.data;
+export async function getHomeBlockBanner(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('home-block-banner');
+  }
+
+  return universalCache(
+    'home-block-banner',
+    async () => {
+      const res = await api.get(ENDPOINTS.HOME_BLOCK_BANNERS);
+      return res.data;
+    },
+    ['home-block-banner'],
+    3600
+  );
 }
 
-export async function getBrands() {
-  const res = await api.get(ENDPOINTS.BRANDS);
-  return res.data;
+// ISR enabled function for Brands
+export async function getBrands(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('brands');
+  }
+  
+  return universalCache(
+    'brands',
+    async () => {
+      const res = await api.get(ENDPOINTS.BRANDS);
+      return res.data;
+    },
+    ['brands'],
+    3600
+  );
 }
 
-export async function getBottomTextCards() {
-  const res = await api.get(ENDPOINTS.BOTTOM_TEXT_CARDS);
-  return res.data;
+// ISR enabled function for Bottom Text Cards
+export async function getBottomTextCards(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('bottom-text-cards');
+  }
+  
+  return universalCache(
+    'bottom-text-cards',
+    async () => {
+      const res = await api.get(ENDPOINTS.BOTTOM_TEXT_CARDS);
+      return res.data;
+    },
+    ['bottom-text-cards'],
+    3600
+  );
 }
 
 export async function getStoreLocations() {
@@ -111,6 +318,45 @@ export async function getFAQ() {
   return res.data;
 }
 
+export async function getBusinessPages(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('business-pages');
+  }
+
+  return universalCache(
+    'business-pages',
+    async () => {
+      const res = await api.get(ENDPOINTS.BUSINESS_PAGES);
+      return res.data;
+    },
+    ['business-pages', 'footer'],
+    3600
+  );
+}
+
+export async function getFooterData(forceRefresh = false) {
+  if (forceRefresh) {
+    await revalidateUniversalCache('footer');
+  }
+
+  return universalCache(
+    'footer-data',
+    async () => {
+      const [configResponse, pagesResponse] = await Promise.all([
+        api.get(ENDPOINTS.CONFIG),
+        api.get(ENDPOINTS.BUSINESS_PAGES),
+      ]);
+
+      return {
+        config: configResponse.data,
+        businessPages: pagesResponse.data,
+      };
+    },
+    ['footer', 'global-config', 'business-pages'],
+    3600
+  );
+}
+
 export async function submitPreOrder(data) {
   const res = await api.post(ENDPOINTS.PRE_ORDER, data, {
     headers: {
@@ -132,6 +378,41 @@ export async function getSearchedProducts(query) {
   return res.data;
 }
 
+// Get filtered products with ISR caching
+export async function getFilteredProducts(filters, forceRefresh = false) {
+  // Create a deterministic cache key based on filters
+  const sortFilters = (obj) => {
+    if (!obj || typeof obj !== 'object') return obj;
+    const sorted = {};
+    Object.keys(obj).sort().forEach(key => {
+      sorted[key] = sortFilters(obj[key]);
+    });
+    return sorted;
+  };
+  
+  const sortedFilters = sortFilters(filters);
+  const cacheKey = `filtered-products-${JSON.stringify(sortedFilters)}`;
+  
+  if (forceRefresh) {
+    await revalidateUniversalCache(cacheKey);
+    await revalidateUniversalCache('filtered-products');
+  }
+  
+  return universalCache(
+    cacheKey,
+    async () => {
+      console.log(`[API Call] Fetching filtered products with filters:`, filters);
+      const res = await api.get(ENDPOINTS.PRODUCT_FILTER, {
+        params: filters,
+        timeout: 15000,
+      });
+      return res.data;
+    },
+    [cacheKey, 'filtered-products', 'products'],
+    3600
+  );
+}
+
 export async function filterProducts(filters) {
   const res = await api.get(ENDPOINTS.PRODUCT_FILTER, {
     params: filters,
@@ -139,14 +420,45 @@ export async function filterProducts(filters) {
   return res.data;
 }
 
-export async function getProductDetails(slug) {
-  const res = await api.get(`${ENDPOINTS.PRODUCT_DETAILS}/${slug}`);
-  return res.data;
+// ISR enabled function for product details
+export async function getProductDetails(slug, forceRefresh = false) {
+  const cacheKey = `product-${slug}`;
+  
+  if (forceRefresh) {
+    await revalidateUniversalCache(cacheKey);
+    await revalidateUniversalCache('products');
+  }
+  
+  return universalCache(
+    cacheKey,
+    async () => {
+      const res = await api.get(`${ENDPOINTS.PRODUCT_DETAILS}/${slug}`);
+      return res.data;
+    },
+    [cacheKey, 'products'],
+    3600
+  );
 }
 
-export async function getRelatedProducts(productId) {
-  const res = await api.get(`${ENDPOINTS.RELATED_PRODUCTS}/${productId}`);
-  return res.data;
+
+// ISR enabled function for related products
+export async function getRelatedProducts(productId, forceRefresh = false) {
+  const cacheKey = `related-products-${productId}`;
+  
+  if (forceRefresh) {
+    revalidateCustomTag(cacheKey);
+  }
+  
+  return withCache(
+    cacheKey,
+    async () => {
+      const res = await api.get(`${ENDPOINTS.RELATED_PRODUCTS}/${productId}`, {
+        timeout: 10000,
+      });
+      return res.data;
+    },
+    [cacheKey, 'related-products']
+  );
 }
 
 export async function registerUser(data) {
@@ -629,6 +941,8 @@ export async function placeOrder({
   shipping_method_id,
   address_id,
   billing_address_id,
+  is_check_create_account,
+  password,
 }) {
   let headers = {};
   let params = {
@@ -637,6 +951,8 @@ export async function placeOrder({
     shipping_method_id,
     address_id,
     billing_address_id,
+    is_check_create_account,
+    password,
   };
   
   if (typeof window !== "undefined") {
@@ -670,6 +986,8 @@ export async function placeOrderByOfflinePayment({
   billing_address_id,
   method_id,
   method_informations,
+  is_check_create_account,
+  password,
 }) {
   let headers = {};
   let payload = {
@@ -681,6 +999,8 @@ export async function placeOrderByOfflinePayment({
     billing_address_id,
     method_id,
     method_informations,
+    is_check_create_account,
+    password,
   };
   
   if (typeof window !== "undefined") {
@@ -842,9 +1162,11 @@ export async function initiateSSLCommerzPayment(data) {
     }
   }
 
-  // Add callback URL - make sure it's accessible
-  const baseUrl = window.location.origin;
-  data.callback_url = `${baseUrl}/api/sslcommerz-callback`;
+  const configuredFallbackBase = process.env.NEXT_PUBLIC_SSLCOMMERZ_FALLBACK_BASE_URL
+    || process.env.NEXT_PUBLIC_SITE_URL
+    || window.location.origin;
+  const fallbackBaseUrl = configuredFallbackBase.replace(/\/$/, "");
+  data.callback_url = `${fallbackBaseUrl}/checkout/sslcommerz-callback`;
 
   console.log("SSLCommerz Payment Data:", data);
   
@@ -906,7 +1228,7 @@ export async function placeOrderWithDigitalPayment(orderData) {
   console.log("Placing Order with Digital Payment:", orderData);
   
   try {
-    const res = await api.post(`${ENDPOINTS.ORDER_PLACE}/place-with-digital-payment`, orderData, { 
+    const res = await api.post(ENDPOINTS.ORDER_PLACE_WITH_DIGITAL, orderData, { 
       headers: {
         ...headers,
         'Content-Type': 'application/json'

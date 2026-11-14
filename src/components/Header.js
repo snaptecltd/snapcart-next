@@ -1,46 +1,35 @@
+// src/components/Header.js
 "use client";
 
-import useSWR from "swr";
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState, useRef } from "react";
+import { usePathname } from "next/navigation";
 import styles from "../styles/Header.module.css";
 import {
-  getNavCategories,
   logoutUser,
   getTrendingSearches,
   getSearchedProducts,
-  getCart, // <-- add this
+  getCart,
 } from "@/lib/api/global.service";
-import { useGlobalConfig } from "@/context/GlobalConfigContext";
 import ProductCard from "@/components/product/ProductCard";
 
-export default function Header() {
-  const { data, error, isLoading } = useSWR(
-    "nav-categories",
-    getNavCategories,
-    {
-      revalidateOnFocus: false, // tab change করলে আবার call না
-      revalidateOnReconnect: false,
-      dedupingInterval: 1000 * 60 * 10, // 10 মিনিটের মধ্যে একই key আবার call করবে না
-    }
-  );
+const categoryChildren = (category) => category?.childes || category?.children || [];
+const categoryHref = (...slugs) => `/${slugs.filter(Boolean).join("/")}`;
 
-  // API response: array বা {data: array} - দুটোই handle
-  const categories = Array.isArray(data) ? data : (data?.data ?? []);
-
-  const { data: config } = useGlobalConfig();
-  const logo = config?.company_logo?.path || "/images/snapcart-logo.webp";
+export default function Header({ initialCategories = [], initialConfig = null }) {
+  // State from props (no auto-update)
+  const [categories] = useState(initialCategories);
+  const [config] = useState(initialConfig);
+  const logo = config?.company_logo?.path || initialConfig?.company_logo?.path || "/logo.gif";
+  const companyName = config?.company_name || initialConfig?.company_name || "Logo";
 
   // Auth state
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
     const checkAuth = () => {
-      const token =
-        typeof window !== "undefined"
-          ? localStorage.getItem("snapcart_token")
-          : null;
+      const token = typeof window !== "undefined" ? localStorage.getItem("snapcart_token") : null;
       setIsLoggedIn(!!token);
     };
     checkAuth();
@@ -52,7 +41,7 @@ export default function Header() {
     try {
       await logoutUser();
     } catch (e) {
-      // ignore error, proceed with local logout
+      // ignore error
     }
     localStorage.removeItem("snapcart_token");
     localStorage.removeItem("snapcart_user");
@@ -70,11 +59,22 @@ export default function Header() {
   const searchInputRef = useRef();
   const [mounted, setMounted] = useState(false);
 
+  // Close search modal on route change
+  const pathname = usePathname();
+  useEffect(() => {
+    if (searchModalOpen) {
+      setSearchModalOpen(false);
+      setShowSearch(false);
+      setSearchValue("");
+      setSearched([]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // Fetch trending on open
   useEffect(() => {
     if (searchModalOpen) {
       getTrendingSearches().then((res) => {
@@ -86,7 +86,6 @@ export default function Header() {
     }
   }, [searchModalOpen]);
 
-  // Fetch searched products on input
   useEffect(() => {
     if (searchValue.trim().length > 0) {
       setSearchLoading(true);
@@ -98,7 +97,6 @@ export default function Header() {
     }
   }, [searchValue]);
 
-  // Close modal on outside click
   useEffect(() => {
     if (!searchModalOpen) return;
     const handler = (e) => {
@@ -115,11 +113,9 @@ export default function Header() {
     return () => document.removeEventListener("mousedown", handler);
   }, [searchModalOpen]);
 
-  // Cart count state
   const [cartCount, setCartCount] = useState(0);
 
   useEffect(() => {
-    // Fetch cart count on mount and on auth change
     const fetchCart = async () => {
       try {
         const cart = await getCart();
@@ -133,8 +129,13 @@ export default function Header() {
     return () => window.removeEventListener("snapcart-auth-change", fetchCart);
   }, []);
 
-  // Mobile category sidebar state
   const [mobileCatOpen, setMobileCatOpen] = useState(false);
+  const [desktopCategoryMenuCollapsed, setDesktopCategoryMenuCollapsed] = useState(false);
+
+  const closeDesktopCategoryMenu = (event) => {
+    setDesktopCategoryMenuCollapsed(true);
+    event.currentTarget.blur();
+  };
 
   return (
     <header className={styles.snapheader}>
@@ -144,7 +145,6 @@ export default function Header() {
           <div className="row align-items-center">
             {/* Logo */}
             <div className="col-6 col-lg-2 d-flex align-items-center justify-content-start">
-            {/* Mobile Category Toggler */}
               <button
                 className="btn btn-dark border-0 d-lg-none"
                 style={{ background: "transparent", fontSize: 24 }}
@@ -156,15 +156,18 @@ export default function Header() {
               <Link href="/" className="navbar-brand text-white fw-bold">
                 <img
                   src={logo}
-                  alt={config?.company_name || "Logo"}
+                  alt={companyName}
                   width={140}
                   height={40}
                   style={{ objectFit: "contain" }}
+                  onError={(e) => {
+                    e.target.src = "/logo.gif";
+                  }}
                 />
               </Link>
             </div>
 
-              {/* Search */}
+            {/* Search */}
             <div className="col-12 col-lg-4 order-3 order-lg-2 mt-2 mt-lg-0 position-relative">
               {!showSearch ? (
                 <button
@@ -226,7 +229,6 @@ export default function Header() {
                       <i className="fas fa-search"></i>
                     </button>
                   </div>
-                  {/* Floating Modal */}
                   {mounted && searchModalOpen && (
                     <div
                       className="shadow-lg bg-white rounded-4 p-4 search-modal"
@@ -240,32 +242,6 @@ export default function Header() {
                         display: "flex",
                       }}
                     >
-                      {/* Left: Recent/Trending */}
-                      <div style={{ minWidth: 180, flex: "0 0 180px" }} className="d-none">
-                        <div className="fw-bold mb-2">Recent Searches</div>
-                        {/* For demo, just show last search */}
-                        {searchValue && <div className="mb-2">{searchValue}</div>}
-                        <button
-                          className="btn btn-link btn-sm text-secondary p-0"
-                          style={{ fontSize: 13 }}
-                          onClick={() => setSearchValue("")}
-                        >
-                          <i className="fas fa-trash-alt"></i> Clear
-                        </button>
-                        <div className="fw-bold mt-4 mb-2">Trending Search</div>
-                        <div>
-                          {trending.names.map((name, idx) => (
-                            <div
-                              key={idx}
-                              className="mb-1"
-                              style={{ fontSize: 15 }}
-                            >
-                              {name}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                      {/* Right: Trending Products & Searched */}
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div className="row g-3 overflow-y-auto" style={{ maxHeight: 450 }}>
                           <style>{`
@@ -276,26 +252,20 @@ export default function Header() {
                                 font-size: 14px !important;
                                 }
                             `}
-                            </style>
-                          /* Searched products row */
+                          </style>
                           {searchValue && searched.length > 0 ? (
                             <>
                               <div className="col-12">
                                 <div className="fw-semibold mb-3 text-dark" style={{ fontSize: 15 }}>
                                   Search Results: {searched.length}
                                 </div>
-
                                 <div className="row fw-semibold m-auto">
                                   {searched.map((product) => (
-                                    <div
-                                      className="col-6 col-md-3 col-lg-3 p-1"
-                                      key={product.id}
-                                    >
+                                    <div className="col-6 col-md-3 col-lg-3 p-1" key={product.id}>
                                       <ProductCard product={product} />
                                     </div>
                                   ))}
                                 </div>
-
                                 <hr />
                               </div>
                             </>
@@ -307,17 +277,16 @@ export default function Header() {
                               </div>
                             )
                           )}
-
-                        <div className="col-12">
-                         <div className="fw-bold mb-3 text-dark">Trending Products</div>
+                          <div className="col-12">
+                            <div className="fw-bold mb-3 text-dark">Trending Products</div>
                             <div className="row fw-semibold m-auto">
                               {trending.products.map((product) => (
-                                  <div className="col-6 col-md-3 col-lg-3 p-1" key={product.id}>
-                                    <ProductCard product={product} />
-                                  </div>
+                                <div className="col-6 col-md-3 col-lg-3 p-1" key={product.id}>
+                                  <ProductCard product={product} />
+                                </div>
                               ))}
+                            </div>
                           </div>
-                        </div>
                         </div>
                         {searchLoading && (
                           <div className="text-center py-3">Searching...</div>
@@ -334,7 +303,7 @@ export default function Header() {
               <div className="d-flex justify-content-end align-items-center gap-4 small">
                 <Link
                   href="/store-location"
-                  className={`d-none d-md-flex ext-white text-decoration-none ${styles.nav_link}`}
+                  className={`d-none d-md-flex ext-white text-decoration-none text-light ${styles.nav_link}`}
                 >
                   Store
                 </Link>
@@ -350,29 +319,29 @@ export default function Header() {
                   href="/offers"
                   className={`d-flex text-decoration-none ${styles.nav_link} ${styles.nav_link_offers}`}
                 >
-                  🎁 Offers
+                  <i className="fas fa-bullhorn me-1" aria-hidden="true"></i>
+                  Offers
                 </Link>
 
                 <Link
                   href="/compare"
                   className={`d-none d-md-flex text-white text-decoration-none d-flex align-items-center gap-1 ${styles.nav_link}`}
                 >
-                  <i className="fas fa-code-compare"></i>
+                  {/* <i className="fas fa-code-compare"></i> */}
+                  ⇄
                   Compare
                 </Link>
 
                 <div className="d-flex align-items-center gap-3">
-                  {/* Cart – Desktop */}
-                            <Link
-                            href="/cart"
-                            className={`btn ${styles.icon_btn} d-none d-xl-flex position-relative`}
-                            type="button"
-                            >
-                            <i className="fas fa-shopping-cart"></i>
-                            <span className={`${styles.cart_count} cartItemCount`}>{cartCount}</span>
-                            </Link>
+                  <Link
+                    href="/cart"
+                    className={`btn ${styles.icon_btn} d-none d-xl-flex position-relative`}
+                    type="button"
+                  >
+                    <i className="fas fa-shopping-cart"></i>
+                    <span className={`${styles.cart_count} cartItemCount`}>{cartCount}</span>
+                  </Link>
 
-                            {/* Cart – Mobile */}
                   <Link
                     href="/cart"
                     className={`btn ${styles.icon_btn} d-flex d-xl-none position-relative`}
@@ -381,7 +350,6 @@ export default function Header() {
                     <span className={styles.cart_count}>{cartCount}</span>
                   </Link>
 
-                  {/* User – Desktop */}
                   {!isLoggedIn ? (
                     <Link
                       href="/auth/login"
@@ -418,93 +386,90 @@ export default function Header() {
       </div>
 
       {/* ================= MENU BAR ================= */}
-      <nav className="navbar navbar-expand-lg navbar-light shadow-sm border-top pt-2 d-none d-lg-block">
+      <nav
+        className={`navbar navbar-expand-lg navbar-light shadow-sm border-top pt-2 d-none d-lg-block ${
+          desktopCategoryMenuCollapsed ? styles.categoryNavCollapsed : ""
+        }`}
+        onMouseLeave={() => setDesktopCategoryMenuCollapsed(false)}
+        onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setDesktopCategoryMenuCollapsed(false);
+          }
+        }}
+      >
         <div className="container">
           <ul className="navbar-nav gap-lg-2 flex-wrap">
-            {/* Loading state */}
-                  {isLoading && (
-                    <>
-                    {[...Array(6)].map((_, idx) => (
-                      <li
-                      className="nav-item"
-                      key={idx}
-                      style={{
-                        minWidth: 90,
-                        maxWidth: "100%",
-                        flex: "1 1 90px",
-                      }}
-                      >
-                      <span
-                        className="nav-link disabled placeholder-glow"
-                        style={{
-                        minWidth: 70,
-                        display: "inline-block",
-                        width: "100%",
-                        }}
-                      >
-                        <span
-                        className="placeholder col-6"
-                        style={{
-                          minWidth: 60,
-                          height: 18,
-                          display: "inline-block",
-                        }}
-                        ></span>
-                      </span>
-                      </li>
-                    ))}
-                    </>
-                  )}
-
-                  {/* Error state */}
-            {error && (
-              <li className="nav-item">
-                <span className="nav-link text-danger">
-                  Failed to load categories
-                </span>
-              </li>
-            )}
-
-            {/* Data */}
-            {!isLoading &&
-              !error &&
+            {categories.length > 0 && (
               categories.map((category) => {
-                const hasChildren = (category.childes?.length ?? 0) > 0;
+                const children = categoryChildren(category);
+                const hasChildren = children.length > 0;
 
                 return (
                   <li
                     key={category.id}
-                    className={`nav-item ${hasChildren ? "dropdown" : ""}`}
+                    className={`${styles.categoryDropdown} nav-item ${hasChildren ? "dropdown" : ""}`}
                   >
-                    {/* Parent */}
                     <Link
-                      href={`/${category.slug}`}
+                      href={categoryHref(category.slug)}
                       className="nav-link d-flex align-items-center gap-1"
                       role={hasChildren ? "button" : undefined}
                       aria-expanded="false"
+                      onClick={closeDesktopCategoryMenu}
                     >
                       {category.name}
                       {hasChildren && <i className="fas fa-chevron-down small"></i>}
                     </Link>
 
-                    {/* Children */}
                     {hasChildren && (
-                      <ul className="dropdown-menu shadow">
-                        {category.childes.map((child) => (
-                          <li key={child.id}>
-                            <Link
-                              className="dropdown-item"
-                              href={`/${category.slug}/${child.slug}`}
+                      <ul className={`${styles.categoryDropdownMenu} dropdown-menu shadow`}>
+                        {children.map((child) => {
+                          const grandChildren = categoryChildren(child);
+                          const hasGrandChildren = grandChildren.length > 0;
+
+                          return (
+                            <li
+                              key={child.id}
+                              className={hasGrandChildren ? styles.categorySubmenu : undefined}
                             >
-                              {child.name}
-                            </Link>
-                          </li>
-                        ))}
+                              <Link
+                                className="dropdown-item d-flex align-items-center justify-content-between gap-3"
+                                href={categoryHref(category.slug, child.slug)}
+                                onClick={closeDesktopCategoryMenu}
+                              >
+                                <span>{child.name}</span>
+                                {hasGrandChildren && <i className="fas fa-chevron-right small"></i>}
+                              </Link>
+
+                              {hasGrandChildren && (
+                                <ul className={`${styles.categorySubmenuMenu} dropdown-menu shadow`}>
+                                  {grandChildren.map((subSub) => (
+                                    <li key={subSub.id}>
+                                      <Link
+                                        className="dropdown-item"
+                                        href={categoryHref(category.slug, child.slug, subSub.slug)}
+                                        onClick={closeDesktopCategoryMenu}
+                                      >
+                                        {subSub.name}
+                                      </Link>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </li>
                 );
-              })}
+              })
+            )}
+            
+            {categories.length === 0 && (
+              <li className="nav-item">
+                <span className="nav-link text-muted">No categories</span>
+              </li>
+            )}
           </ul>
         </div>
       </nav>
@@ -555,63 +520,84 @@ export default function Header() {
             </div>
             <div className="p-3">
               <ul className="list-unstyled mb-4">
-                {categories.map((category) => (
-                  <li key={category.id} className="mb-2">
-                    <Link
-                      href={`/${category.slug}`}
-                      className="fw-semibold text-dark text-decoration-none"
-                      onClick={() => setMobileCatOpen(false)}
-                    >
-                      {category.name}
-                    </Link>
-                    {/* Children */}
-                    {category.childes?.length > 0 && (
-                      <ul className="list-unstyled ms-3 mt-1">
-                        {category.childes.map((child) => (
-                          <li key={child.id}>
-                            <Link
-                              href={`/${category.slug}/${child.slug}`}
-                              className="text-secondary text-decoration-none"
-                              onClick={() => setMobileCatOpen(false)}
-                            >
-                              {child.name}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                ))}
+                {categories.map((category) => {
+                  const children = categoryChildren(category);
+
+                  return (
+                    <li key={category.id} className="mb-2">
+                      <Link
+                        href={categoryHref(category.slug)}
+                        className="fw-semibold text-dark text-decoration-none"
+                        onClick={() => setMobileCatOpen(false)}
+                      >
+                        {category.name}
+                      </Link>
+                      {children.length > 0 && (
+                        <ul className="list-unstyled ms-3 mt-1">
+                          {children.map((child) => {
+                            const grandChildren = categoryChildren(child);
+
+                            return (
+                              <li key={child.id} className="mb-1">
+                                <Link
+                                  href={categoryHref(category.slug, child.slug)}
+                                  className="text-secondary text-decoration-none"
+                                  onClick={() => setMobileCatOpen(false)}
+                                >
+                                  {child.name}
+                                </Link>
+                                {grandChildren.length > 0 && (
+                                  <ul className="list-unstyled ms-3 mt-1">
+                                    {grandChildren.map((subSub) => (
+                                      <li key={subSub.id} className="mb-1">
+                                        <Link
+                                          href={categoryHref(category.slug, child.slug, subSub.slug)}
+                                          className="text-muted small text-decoration-none"
+                                          onClick={() => setMobileCatOpen(false)}
+                                        >
+                                          {subSub.name}
+                                        </Link>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
               <hr />
-              {/* Show hidden menu links on mobile */}
               <div className="mb-3">
                 <Link href="/store-location" className="d-block mb-2 text-dark text-decoration-none fw-semibold" onClick={() => setMobileCatOpen(false)}><i className="fas fa-map-marker-alt me-2"></i>Store</Link>
                 <Link href="/order/preorder" className="d-block mb-2 text-dark text-decoration-none fw-semibold" onClick={() => setMobileCatOpen(false)}> <i className="fas fa-shopping-cart me-2"></i>Pre-order</Link>
                 <Link href="/compare" className="d-block mb-2 text-dark text-decoration-none fw-semibold" onClick={() => setMobileCatOpen(false)}> <i className="fas fa-exchange-alt me-2"></i>Compare</Link>
                 <Link href="/cart" className="d-block mb-2 text-dark text-decoration-none fw-semibold" onClick={() => setMobileCatOpen(false)}> <i className="fas fa-shopping-cart me-2"></i>Cart</Link>
                 
-              {isLoggedIn ? (
-                <>
-                  <Link
-                    href="/customer"
-                    className="d-block mb-2 text-dark text-decoration-none fw-semibold"
-                    onClick={() => setMobileCatOpen(false)}
-                  >
-                    <i className="fas fa-user-circle me-2"></i>Profile
-                  </Link>
-                  <button
-                    className="d-block mb-2 text-dark text-decoration-none fw-semibold btn btn-link p-0"
-                    style={{ textAlign: "left" }}
-                    onClick={() => {
-                      setMobileCatOpen(false);
-                      handleLogout();
-                    }}
-                  >
-                    <i className="fas fa-sign-out-alt me-2"></i>Logout
-                  </button>
-                </>
-              ) : <Link href="/auth/login" className="d-block mb-2 text-dark text-decoration-none fw-semibold" onClick={() => setMobileCatOpen(false)}><i className="fas fa-user me-2"></i> Login</Link>}
+                {isLoggedIn ? (
+                  <>
+                    <Link
+                      href="/customer"
+                      className="d-block mb-2 text-dark text-decoration-none fw-semibold"
+                      onClick={() => setMobileCatOpen(false)}
+                    >
+                      <i className="fas fa-user-circle me-2"></i>Profile
+                    </Link>
+                    <button
+                      className="d-block mb-2 text-dark text-decoration-none fw-semibold btn btn-link p-0"
+                      style={{ textAlign: "left" }}
+                      onClick={() => {
+                        setMobileCatOpen(false);
+                        handleLogout();
+                      }}
+                    >
+                      <i className="fas fa-sign-out-alt me-2"></i>Logout
+                    </button>
+                  </>
+                ) : <Link href="/auth/login" className="d-block mb-2 text-dark text-decoration-none fw-semibold" onClick={() => setMobileCatOpen(false)}><i className="fas fa-user me-2"></i> Login</Link>}
               </div>
             </div>
           </div>
