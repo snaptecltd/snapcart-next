@@ -3,7 +3,6 @@
 import AppliedChips from "./AppliedChips";
 import PriceRangeFilter from "./PriceRangeFilter";
 import CheckboxFilterGroup from "./CheckboxFilterGroup";
-import CategoryFilterSidebar from "./CategoryFilterSidebar";
 
 export default function FilterSidebar({
   meta,
@@ -14,6 +13,7 @@ export default function FilterSidebar({
   onToggleAttr,
   onReset,
   onRemoveChip,
+  hideBrandFilter = false,
 }) {
   // meta structure (recommended):
   // meta = {
@@ -45,9 +45,11 @@ export default function FilterSidebar({
   const brandLabelMap = new Map((meta?.brands || []).map((x) => [String(x.value), x.label]));
   const colorLabelMap = new Map((meta?.colors || []).map((x) => [String(x.value), x.label]));
 
+  const attributeLabelMap = new Map((meta?.attributes || []).map(group => [group.key, group.title]));
   const chipsPretty = chips.map((c) => {
     if (c.type === "brand") return { ...c, label: `Brand: ${brandLabelMap.get(c.value) || c.value}`, };
     if (c.type === "color") return { ...c, label: `Color: ${colorLabelMap.get(c.value) || c.value}`, };
+    if (c.type === "attr") return { ...c, label: `${attributeLabelMap.get(c.key) || c.key}: ${c.value}` };
     return c;
   });
 
@@ -63,12 +65,12 @@ export default function FilterSidebar({
         value={{ min_price: state?.min_price, max_price: state?.max_price }}
         onChange={onSetPrice}
       />
-      {/* <CheckboxFilterGroup
+      {!hideBrandFilter && !meta?.attributes?.some(group => String(group.title).trim().toLowerCase() === 'brand') && <CheckboxFilterGroup
         title="Brands"
         options={meta?.brands || []}
         selected={state?.brands || []}
         onToggle={onToggleBrand}
-      /> */}
+      />}
 
       <CheckboxFilterGroup
         title="Colors"

@@ -446,9 +446,10 @@ export async function getFilteredProducts(filters, forceRefresh = false) {
   );
 }
 
-export async function filterProducts(filters) {
+export async function filterProducts(filters, options = {}) {
   const res = await api.get(ENDPOINTS.PRODUCT_FILTER, {
     params: filters,
+    signal: options.signal,
   });
   return res.data;
 }

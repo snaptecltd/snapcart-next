@@ -1,48 +1,13 @@
 // app/[...slug]/CategoryPageContent.js
 "use client";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import FilterSidebar from "@/components/shop/filters/FilterSidebar";
 import ProductGrid from "@/components/shop/products/ProductGrid";
 import PaginationBar from "@/components/shop/products/PaginationBar";
 import { filterProducts } from "@/lib/api/global.service";
 import { getCategoryDescription, sanitizeCategoryHtml } from "@/lib/utils/category-seo";
-import { cleanObject, parseCSV, toCSV } from "@/lib/utils/qs";
-
-function buildFilterStateFromUrl(searchParams) {
-  return {
-    q: searchParams.get("q") || "",
-    min_price: searchParams.get("min_price") ? Number(searchParams.get("min_price")) : "",
-    max_price: searchParams.get("max_price") ? Number(searchParams.get("max_price")) : "",
-    brands: parseCSV(searchParams.get("brands")),
-    colors: parseCSV(searchParams.get("colors")),
-    attrs: (() => {
-      const raw = searchParams.get("attrs");
-      if (!raw) return {};
-      const out = {};
-      raw.split(";").forEach((pair) => {
-        const [k, vals] = pair.split(":");
-        if (!k) return;
-        out[k] = (vals || "").split("|").filter(Boolean);
-      });
-      return out;
-    })(),
-    page: Number(searchParams.get("page") || 1),
-    limit: Number(searchParams.get("limit") || 12),
-    sort: searchParams.get("sort") || "",
-    product_type: searchParams.get("product_type") || "",
-    offer_type: searchParams.get("offer_type") || "",
-  };
-}
-
-function attrsToQuery(attrsObj) {
-  const parts = [];
-  Object.entries(attrsObj || {}).forEach(([k, vals]) => {
-    if (!vals?.length) return;
-    parts.push(`${k}:${vals.join("|")}`);
-  });
-  return parts.join(";");
-}
+import { parseProductFilters, productFilterApiParams, productFilterQuery, filterRequestKey, productFacetMeta } from "@/lib/utils/product-filters";
 
 const EMPTY_FILTERS = {};
 
@@ -54,7 +19,8 @@ export default function CategoryPageContent({
   selectedCategory,
 }) {
   const params = useParams();
-  const router = useRouter();
+  const drawerRef = useRef(null);
+  const filterButtonRef = useRef(null);
   const searchParams = useSearchParams();
   
   const levels = useMemo(() => {
@@ -68,146 +34,66 @@ export default function CategoryPageContent({
     };
   }, [initialLevels, params]);
 
-  // Initialize ALL state with server data immediately - NO loading state
-  const ui = useMemo(() => buildFilterStateFromUrl(searchParams), [searchParams]);
-  const [products, setProducts] = useState(() => initialData?.products || []);
-  const [total, setTotal] = useState(() => Number(initialData?.total_size || 0));
+  const ui = useMemo(() => parseProductFilters(searchParams), [searchParams]);
+  const apiFilters = useMemo(() => productFilterApiParams(ui, levels, fixedFilters), [ui, levels, fixedFilters]);
+  const requestKey = filterRequestKey(apiFilters);
+  const initialKey = filterRequestKey(initialFilters);
+  const [result, setResult] = useState(null);
+  const [retry, setRetry] = useState(0);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
-  const hasLoadedClientFilters = useRef(false);
-  
-  // Transform facets into meta structure immediately
-  const [meta, setMeta] = useState(() => {
-    if (initialData?.facets) {
-      return {
-        brands: (initialData.facets.brands || []).map(b => ({
-          value: String(b.id),
-          label: b.name,
-          count: b.count,
-          image: b.image?.path
-        })),
-        colors: [],
-        attributes: (initialData.facets.attributes || [])
-          .filter(attr => Array.isArray(attr.options) && attr.options.some(opt => opt.count > 0))
-          .map(attr => ({
-            key: attr.key,
-            title: attr.label,
-            options: (attr.options || []).filter(opt => opt.count > 0).map(opt => ({
-              value: opt.value,
-              label: opt.value,
-              count: opt.count
-            }))
-          })),
-        categories: initialData.facets.categories || [],
-        price: initialData.facets.price || { min: 0, max: 0 }
-      };
-    }
-    return {
-      brands: [],
-      colors: [],
-      attributes: [],
-      categories: [],
-      price: { min: 0, max: 0 }
-    };
-  });
+  const isInitial = requestKey === initialKey && retry === 0;
+  const isCurrentResult = result?.key === requestKey && result?.retry === retry;
+  const data = isInitial ? initialData : result?.data || initialData;
+  const products = data?.products || [];
+  const total = Number(data?.total_size || 0);
+  const loading = !isInitial && !isCurrentResult;
+  const error = !isInitial && isCurrentResult ? result?.error : null;
+  const meta = useMemo(() => productFacetMeta(data?.facets, ui), [data, ui]);
 
-  const apiFilters = useMemo(() => {
-    const attr = {};
-    Object.entries(ui.attrs || {}).forEach(([k, vals]) => {
-      if (vals?.length) attr[k] = vals.join(",");
-    });
-    return cleanObject({
-      keyword: ui.q || "",
-      min_price: ui.min_price,
-      max_price: ui.max_price,
-      brand_ids: toCSV(ui.brands),
-      colors: toCSV(ui.colors),
-      attr,
-      offset: ui.page,
-      limit: ui.limit,
-      sort: ui.sort,
-      product_type: ui.product_type,
-      offer_type: ui.offer_type,
-      category_slug: levels.category_slug,
-      sub_category_slug: levels.sub_category_slug,
-      sub_sub_category_slug: levels.sub_sub_category_slug,
-      ...fixedFilters,
-    });
-  }, [ui, levels, fixedFilters]);
-
-  // Fetch data in background when filters change
   useEffect(() => {
-    // Skip initial load since we have initialData
-    const isInitialLoad = initialFilters && 
-      JSON.stringify(apiFilters) === JSON.stringify(initialFilters);
-    
-    if (!hasLoadedClientFilters.current) {
-      hasLoadedClientFilters.current = true;
-      if (isInitialLoad) return;
-    }
+    if (isInitial) return;
+    const controller = new AbortController();
+    let active = true;
+    filterProducts(apiFilters, { signal: controller.signal }).then(data => {
+      if (active) setResult({ key: requestKey, retry, data, error: null });
+    }).catch(error => {
+      if (active && !controller.signal.aborted) {
+        setResult(previous => ({ key: requestKey, retry, data: previous?.data || initialData, error }));
+      }
+    });
+    return () => { active = false; controller.abort(); };
+  }, [apiFilters, requestKey, retry, isInitial, initialData]);
 
-    if (!isInitialLoad) {
-      const loadData = async () => {
-        try {
-          const data = await filterProducts(apiFilters);
-          setProducts(data?.products || []);
-          setTotal(Number(data?.total_size || 0));
-          
-          // Transform facets into meta structure
-          if (data?.facets) {
-            const transformedMeta = {
-              brands: (data.facets.brands || []).map(b => ({
-                value: String(b.id),
-                label: b.name,
-                count: b.count,
-                image: b.image?.path
-              })),
-              colors: [],
-              attributes: (data.facets.attributes || [])
-                .filter(attr => Array.isArray(attr.options) && attr.options.some(opt => opt.count > 0))
-                .map(attr => ({
-                  key: attr.key,
-                  title: attr.label,
-                  options: (attr.options || []).filter(opt => opt.count > 0).map(opt => ({
-                    value: opt.value,
-                    label: opt.value,
-                    count: opt.count
-                  }))
-                })),
-              categories: data.facets.categories || [],
-              price: data.facets.price || { min: 0, max: 0 }
-            };
-            setMeta(transformedMeta);
-          }
-        } catch (error) {
-          console.error('Failed to load products:', error);
-        }
-      };
-      
-      loadData();
-    }
-  }, [apiFilters, initialFilters]);
+  useEffect(() => {
+    if (!mobileFilterOpen) return;
+    const drawer = drawerRef.current;
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement;
+    document.body.style.overflow = 'hidden';
+    drawer?.querySelector('button')?.focus();
+    const onKeyDown = event => {
+      if (event.key === 'Escape') setMobileFilterOpen(false);
+      if (event.key === 'Tab') {
+        const elements = drawer?.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]');
+        if (!elements?.length) return;
+        const first = elements[0], last = elements[elements.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+      previousFocus?.focus();
+    };
+  }, [mobileFilterOpen]);
 
-  const pushUrl = useCallback((next) => {
-    const q = new URLSearchParams();
-
-    if (next.q) q.set("q", next.q);
-    if (next.min_price) q.set("min_price", String(next.min_price));
-    if (next.max_price) q.set("max_price", String(next.max_price));
-    if (next.brands?.length) q.set("brands", toCSV(next.brands));
-    if (next.colors?.length) q.set("colors", toCSV(next.colors));
-    if (next.product_type) q.set("product_type", next.product_type);
-    if (next.offer_type) q.set("offer_type", next.offer_type);
-
-    const attrsStr = attrsToQuery(next.attrs);
-    if (attrsStr) q.set("attrs", attrsStr);
-
-    if (next.sort) q.set("sort", next.sort);
-    if (next.page && next.page !== 1) q.set("page", String(next.page));
-    if (next.limit && next.limit !== 12) q.set("limit", String(next.limit));
-
-    const qs = q.toString();
-    router.push(qs ? `?${qs}` : window.location.pathname);
-  }, [router]);
+  const pushUrl = useCallback(next => {
+    setResult(previous => ({ ...previous, data }));
+    const query = productFilterQuery(next);
+    window.history.pushState(null, '', query ? `?${query}` : window.location.pathname);
+  }, [data]);
 
   const onSetPrice = useCallback(({ min_price, max_price }) => {
     pushUrl({ ...ui, min_price, max_price, page: 1 });
@@ -238,6 +124,7 @@ export default function CategoryPageContent({
 
   const onReset = useCallback(() => {
     pushUrl({
+      ...ui,
       q: ui.q || "",
       min_price: "",
       max_price: "",
@@ -278,6 +165,7 @@ export default function CategoryPageContent({
             onToggleAttr={onToggleAttr}
             onReset={onReset}
             onRemoveChip={onRemoveChip}
+            hideBrandFilter={Boolean(fixedFilters.context_brand_id || fixedFilters.brand_ids)}
             onToggleCategory={(slug) => pushUrl({ ...ui, category: slug, page: 1 })}
             onToggleSub={(slug) => pushUrl({ ...ui, sub_category: slug, page: 1 })}
             onToggleSubSub={(slug) => pushUrl({ ...ui, sub_sub_category: slug, page: 1 })}
@@ -285,14 +173,14 @@ export default function CategoryPageContent({
         </div>
 
         {/* Main Content */}
-        <div className="col-12 col-lg-9">
+        <div className="col-12 col-lg-9" aria-busy={loading}>
           <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-3">
             <div className="d-flex flex-column">
               <h1 className="fw-bold mb-0" style={{ fontSize: 18 }}>
                 {pageHeading}
               </h1>
-              <div className="text-muted small">
-                Found: {total}
+              <div className="text-muted small" role="status" aria-live="polite">
+                {loading ? "Updating results…" : `Found: ${total}`}
               </div>
             </div>
 
@@ -307,12 +195,15 @@ export default function CategoryPageContent({
                 <option value="">Sort: Default</option>
                 <option value="price_asc">Price: Low to High</option>
                 <option value="price_desc">Price: High to Low</option>
-                <option value="newest">Newest</option>
+                <option value="latest">Newest</option>
               </select>
 
               {/* Filter Button (Mobile only) */}
               <button
-                className="btn btn-dark d-md-none d-flex align-items-center gap-2"
+                ref={filterButtonRef}
+                aria-haspopup="dialog"
+                aria-expanded={mobileFilterOpen}
+                className="btn btn-dark d-lg-none d-flex align-items-center gap-2"
                 type="button"
                 onClick={() => setMobileFilterOpen(true)}
                 style={{ minWidth: 90 }}
@@ -323,7 +214,14 @@ export default function CategoryPageContent({
             </div>
           </div>
 
-          {/* Grid - Products always show, no loading state */}
+          {error && (
+            <div className="alert alert-warning d-flex align-items-center justify-content-between gap-2" role="alert">
+              <span>Could not update products. Your filters are still selected.</span>
+              <button type="button" className="btn btn-sm btn-outline-dark" onClick={() => setRetry(value => value + 1)}>Retry</button>
+            </div>
+          )}
+          {loading && <div className="progress mb-3" style={{ height: 3 }} aria-hidden="true"><div className="progress-bar progress-bar-striped progress-bar-animated bg-dark w-100" /></div>}
+          {/* Keep the existing results visible while updating. */}
           {products.length ? (
             <>
               <ProductGrid products={products} />
@@ -335,7 +233,8 @@ export default function CategoryPageContent({
             </>
           ) : (
             <div className="bg-white border rounded-4 p-5 text-center text-muted">
-              No products found.
+              No products match your filters.
+              <div><button type="button" className="btn btn-outline-dark mt-3" onClick={onReset}>Clear filters</button></div>
             </div>
           )}
         </div>
@@ -365,12 +264,16 @@ export default function CategoryPageContent({
               width: "100vw",
               height: "100vh",
               background: "rgba(0,0,0,0.35)",
-              zIndex: 1200,
+              zIndex: 10000,
               transition: "background 0.2s",
             }}
             onClick={() => setMobileFilterOpen(false)}
           />
           <div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Product filters"
             className="mobile-filter-sidebar"
             style={{
               position: "fixed",
@@ -380,14 +283,16 @@ export default function CategoryPageContent({
               maxWidth: 340,
               height: "100vh",
               background: "#fff",
-              zIndex: 1201,
+              zIndex: 10001,
               boxShadow: "-2px 0 16px rgba(0,0,0,0.08)",
-              overflowY: "auto",
+              display: "flex",
+              flexDirection: "column",
+              overflowY: "hidden",
               transition: "right 0.2s",
               padding: 0,
             }}
           >
-            <div className="d-flex justify-content-between align-items-center border-bottom px-3 py-2">
+            <div className="d-flex flex-shrink-0 justify-content-between align-items-center border-bottom px-3 py-2">
               <div className="fw-bold">Filter</div>
               <button
                 className="btn btn-link text-dark fs-4 p-0"
@@ -398,7 +303,7 @@ export default function CategoryPageContent({
                 <i className="fas fa-times"></i>
               </button>
             </div>
-            <div className="p-3">
+            <div className="p-3" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
               <FilterSidebar
                 meta={meta}
                 state={ui}
@@ -412,6 +317,11 @@ export default function CategoryPageContent({
                 onToggleSub={(slug) => pushUrl({ ...ui, sub_category: slug, page: 1 })}
                 onToggleSubSub={(slug) => pushUrl({ ...ui, sub_sub_category: slug, page: 1 })}
               />
+            </div>
+            <div className="flex-shrink-0 bg-white border-top p-3">
+              <button type="button" className="btn btn-dark w-100 rounded-pill" onClick={() => setMobileFilterOpen(false)}>
+                {loading ? "Updating results…" : `Show ${total} results`}
+              </button>
             </div>
           </div>
           <style jsx>{`

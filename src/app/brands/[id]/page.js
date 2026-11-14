@@ -1,9 +1,10 @@
+import { parseProductFilters, productFilterApiParams } from "@/lib/utils/product-filters";
 import CategoryPageContent from "@/app/[...slug]/CategoryPageContent";
 import { getFilteredProducts } from "@/lib/api/global.service";
 import { getSeoMetadata } from "@/lib/api/seo.service";
 import { notFound } from "next/navigation";
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 export const revalidate = 3600;
 export const dynamicParams = true;
 
@@ -22,13 +23,7 @@ export async function generateMetadata({ params }) {
 export default async function BrandProductsPage({ params, searchParams }) {
   const { id } = await params;
   const resolvedSearchParams = await searchParams;
-  const initialFilters = {
-    keyword: resolvedSearchParams?.q || "",
-    brand_ids: id,
-    offset: Number(resolvedSearchParams?.page || 1),
-    limit: Number(resolvedSearchParams?.limit || 12),
-    sort: resolvedSearchParams?.sort || "",
-  };
+  const initialFilters = productFilterApiParams(parseProductFilters(resolvedSearchParams), {}, { context_brand_id: id });
 
   let initialData;
 
@@ -45,7 +40,7 @@ export default async function BrandProductsPage({ params, searchParams }) {
     <CategoryPageContent
       initialData={initialData}
       initialFilters={initialFilters}
-      fixedFilters={{ brand_ids: id }}
+      fixedFilters={{ context_brand_id: id }}
       levels={{
         category_slug: null,
         sub_category_slug: null,
