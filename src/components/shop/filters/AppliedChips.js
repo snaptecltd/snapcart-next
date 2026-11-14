@@ -8,7 +8,7 @@ export default function AppliedChips({ chips = [], onRemoveAll, onRemoveOne }) {
       <div className="d-flex align-items-center justify-content-between">
         <div className="fw-bold">Applied Filters</div>
         <button className="btn btn-sm btn-outline-danger" onClick={onRemoveAll}>
-          Reset
+          Clear all
         </button>
       </div>
 
@@ -19,6 +19,7 @@ export default function AppliedChips({ chips = [], onRemoveAll, onRemoveOne }) {
             className="btn btn-sm btn-light border rounded-pill"
             onClick={() => onRemoveOne(c)}
             title="Remove"
+            aria-label={`Remove ${c.label}`}
           >
             {c.label} ✕
           </button>

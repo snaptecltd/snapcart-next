@@ -16,7 +16,9 @@ const getCorsHeaders = (request) => {
   const isAllowed = allowedOrigins.some(allowed => origin.includes(allowed) || allowed === origin);
   
   return {
-    'Access-Control-Allow-Origin': isAllowed ? origin : 'https://snapkart.com.bd',
+    'Access-Control-Allow-Origin': isAllowed
+      ? origin
+      : (process.env.NEXT_PUBLIC_SITE_URL || 'https://snapkart.com.bd'),
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Allow-Credentials': 'true',
@@ -267,6 +269,7 @@ export async function GET(request) {
       'global-config',
       'footer',
       'business-pages',
+      'seo-business_page',
       'main-banners',
       'marketing-popup-banner',
       'home-block-banner',
@@ -280,6 +283,7 @@ export async function GET(request) {
       'brands',
       'bottom-text-cards',
       'products',
+      'seo-category',
     ];
     
     let activeTags = knownTags;

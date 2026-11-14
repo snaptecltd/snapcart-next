@@ -1,10 +1,11 @@
+import { parseProductFilters, productFilterApiParams } from "@/lib/utils/product-filters";
 import CategoryPageContent from "@/app/[...slug]/CategoryPageContent";
 import { getFilteredProducts, getNavCategories } from "@/lib/api/global.service";
 import { getSeoMetadata } from "@/lib/api/seo.service";
 import { findCategoryBySlugPath, getCategorySeoSummary } from "@/lib/utils/category-seo";
 import { notFound } from "next/navigation";
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 export const revalidate = 3600;
 export const dynamicParams = true;
 
@@ -16,19 +17,7 @@ function buildFilters(slug = [], searchParams = {}) {
   };
 
   return {
-    initialFilters: {
-      keyword: searchParams?.q || "",
-      min_price: searchParams?.min_price ? Number(searchParams.min_price) : "",
-      max_price: searchParams?.max_price ? Number(searchParams.max_price) : "",
-      brand_ids: searchParams?.brands || "",
-      colors: searchParams?.colors || "",
-      offset: Number(searchParams?.page || 1),
-      limit: Number(searchParams?.limit || 12),
-      sort: searchParams?.sort || "",
-      product_type: searchParams?.product_type || "",
-      offer_type: searchParams?.offer_type || "",
-      ...levels,
-    },
+    initialFilters: productFilterApiParams(parseProductFilters(searchParams), levels),
     levels,
   };
 }
@@ -62,7 +51,7 @@ export async function generateMetadata({ params }) {
       return getSeoMetadata(
         { type: "category", slug: seoSlug, id: category.id },
         {
-          title: `${category.name} | Products`,
+          title: category.meta_title || `${category.name} | Products`,
           description: description || "Shop category products at best prices.",
         }
       );

@@ -78,7 +78,7 @@ export function getFrontendBaseUrl() {
 
 function toUrl(endpoint, params = {}) {
   const url = new URL(`${getApiBaseUrl()}${endpoint}`);
-  const baseUrl = normalizePublicUrl(params.base_url || params.baseUrl || getFrontendBaseUrl());
+  const baseUrl = requestBaseUrl(params);
 
   url.searchParams.set("base_url", baseUrl);
 
@@ -92,13 +92,24 @@ function toUrl(endpoint, params = {}) {
 }
 
 async function fetchSeoJson(endpoint, params = {}, options = {}) {
-  const baseUrl = normalizePublicUrl(params.base_url || params.baseUrl || getFrontendBaseUrl());
+  const baseUrl = requestBaseUrl(params);
+  const cacheTags = [
+    "seo",
+    params.page === "home" ? "seo-home" : null,
+    params.type ? `seo-${params.type}` : null,
+    params.type && (params.slug || params.id)
+      ? `seo-${params.type}-${params.slug || params.id}`
+      : null,
+  ].filter(Boolean);
   const response = await fetch(toUrl(endpoint, params), {
     headers: {
       Accept: "application/json",
       "X-Frontend-Base-Url": baseUrl,
     },
-    next: { revalidate: options.revalidate ?? DEFAULT_REVALIDATE },
+    next: {
+      revalidate: options.revalidate ?? DEFAULT_REVALIDATE,
+      tags: cacheTags,
+    },
   });
 
   if (!response.ok) {
@@ -130,9 +141,9 @@ function removeEmpty(value) {
   return value;
 }
 
-function imageToMetadata(image) {
+function imageToMetadata(image, alt) {
   if (!image) return undefined;
-  return typeof image === "string" ? [{ url: image }] : [image];
+  return typeof image === "string" ? [{ url: image, ...(alt ? { alt } : {}) }] : [image];
 }
 
 function normalizeOpenGraphType(type) {
@@ -194,8 +205,9 @@ export function robotsMetaToMetadata(robotsMeta, fallback = {}) {
   const description = robotsMeta.meta_description || fallback.description;
   const image = robotsMeta.meta_image || og.image || twitter.image;
   const canonical = robotsMeta.canonical_url || fallback?.alternates?.canonical;
-  const normalizedCanonical = normalizePublicUrl(canonical);
-  const normalizedOgUrl = normalizePublicUrl(og.url || canonical);
+  const normalize = robotsMeta.page_name === "home" ? trimSlash : normalizePublicUrl;
+  const normalizedCanonical = normalize(canonical);
+  const normalizedOgUrl = normalize(og.url || canonical);
 
   const metadata = {
     ...fallback,
@@ -212,14 +224,17 @@ export function robotsMetaToMetadata(robotsMeta, fallback = {}) {
       title: og.title || title,
       description: og.description || description,
       url: normalizedOgUrl,
-      images: imageToMetadata(image) || fallback.openGraph?.images,
+      siteName: og.site_name || fallback.openGraph?.siteName,
+      locale: og.locale || fallback.openGraph?.locale,
+      images: imageToMetadata(og.image || image, og.image_alt) || fallback.openGraph?.images,
     },
     twitter: {
       ...(fallback.twitter || {}),
       card: twitter.card || fallback.twitter?.card || "summary_large_image",
+      site: twitter.site || fallback.twitter?.site,
       title: twitter.title || title,
       description: twitter.description || description,
-      images: imageToMetadata(twitter.image || image) || fallback.twitter?.images,
+      images: imageToMetadata(twitter.image || image, twitter.image_alt) || fallback.twitter?.images,
     },
   };
 
@@ -230,10 +245,22 @@ export function seoHeadToMetadata(headData, fallback = {}) {
   const metadata = robotsMetaToMetadata(headData?.robots_meta, fallback);
   const verification = webmasterToolsToMetadata(headData?.webmaster_tools);
 
-  return normalizeMetadataUrls(removeEmpty({
+  const result = removeEmpty({
     ...metadata,
     ...verification,
-  }) || fallback);
+  }) || fallback;
+  return headData?.robots_meta?.page_name === "home" ? result : normalizeMetadataUrls(result);
+}
+
+export function getHomeFrontendBaseUrl() {
+  return trimSlash(process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000"));
+}
+
+function requestBaseUrl(params) {
+  return params.page === "home"
+    ? trimSlash(params.base_url || params.baseUrl || getHomeFrontendBaseUrl())
+    : normalizePublicUrl(params.base_url || params.baseUrl || getFrontendBaseUrl());
 }
 
 export async function getSeoHead(params = {}) {

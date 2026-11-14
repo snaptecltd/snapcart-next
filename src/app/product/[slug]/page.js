@@ -1,7 +1,11 @@
 // app/product/[slug]/page.js
 import ProductDetails from "./ProductDetails";
 import { getProductDetails, getGlobalConfig } from "@/lib/api/global.service";
-import { getSeoMetadata } from "@/lib/api/seo.service";
+import { getFrontendBaseUrl, getSeoMetadata } from "@/lib/api/seo.service";
+import {
+  buildProductStructuredData,
+  serializeStructuredData,
+} from "@/lib/seo/structured-data";
 import { notFound } from 'next/navigation';
 
 // ISR configuration - Next.js 15+
@@ -68,13 +72,30 @@ export default async function ProductPage({ params }) {
     notFound();
   }
 
+  const structuredData = buildProductStructuredData(productData, {
+    baseUrl: getFrontendBaseUrl(),
+    companyName: configData?.company_name || "Snapcart",
+    currency:
+      configData?.currency_code ||
+      configData?.system_default_currency_code ||
+      "BDT",
+  });
+
   // Direct render - no Suspense wrapper
   return (
-    <ProductDetails 
-      initialProduct={productData}
-      initialConfig={configData}
-      slug={slug}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeStructuredData(structuredData),
+        }}
+      />
+      <ProductDetails
+        initialProduct={productData}
+        initialConfig={configData}
+        slug={slug}
+      />
+    </>
   );
 }
 

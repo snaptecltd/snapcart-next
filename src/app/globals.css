@@ -265,6 +265,21 @@ body {
   max-width: 100%;
 }
 
+.rich-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rich-content img {
+  max-width: 100% !important;
+  height: auto !important;
+}
+
+.rich-content iframe,
+.rich-content video {
+  max-width: 100%;
+}
+
 .category-seo-content__body table {
   width: 100%;
   display: block;

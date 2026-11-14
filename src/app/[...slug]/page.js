@@ -1,3 +1,4 @@
+import { parseProductFilters, productFilterApiParams } from "@/lib/utils/product-filters";
 // app/[...slug]/page.js
 import CategoryPageContent from "./CategoryPageContent";
 import { getFilteredProducts, getNavCategories } from "@/lib/api/global.service";
@@ -6,7 +7,7 @@ import { findCategoryBySlugPath, getCategorySeoSummary } from "@/lib/utils/categ
 import { notFound } from 'next/navigation';
 
 // ISR configuration
-export const dynamic = 'force-static';
+export const dynamic = "force-dynamic";
 export const revalidate = 3600; // Revalidate every hour
 export const dynamicParams = true;
 
@@ -32,7 +33,7 @@ export async function generateMetadata({ params }) {
         slug: seoSlug,
         id: category.id,
       }, {
-        title: `${category.name} | Products`,
+        title: category.meta_title || `${category.name} | Products`,
         description: description || `Shop ${category.name} products at best prices`,
       });
     }
@@ -65,30 +66,7 @@ export default async function CategoryPage({ params, searchParams }) {
   };
   
   // Parse search params
-  const initialFilters = {
-    q: resolvedSearchParams?.q || "",
-    min_price: resolvedSearchParams?.min_price ? Number(resolvedSearchParams.min_price) : "",
-    max_price: resolvedSearchParams?.max_price ? Number(resolvedSearchParams.max_price) : "",
-    brands: resolvedSearchParams?.brands ? resolvedSearchParams.brands.split(",") : [],
-    colors: resolvedSearchParams?.colors ? resolvedSearchParams.colors.split(",") : [],
-    page: Number(resolvedSearchParams?.page || 1),
-    limit: Number(resolvedSearchParams?.limit || 12),
-    sort: resolvedSearchParams?.sort || "",
-    product_type: resolvedSearchParams?.product_type || "",
-    offer_type: resolvedSearchParams?.offer_type || "",
-    attrs: (() => {
-      const raw = resolvedSearchParams?.attrs;
-      if (!raw) return {};
-      const out = {};
-      raw.split(";").forEach((pair) => {
-        const [k, vals] = pair.split(":");
-        if (!k) return;
-        out[k] = (vals || "").split("|").filter(Boolean);
-      });
-      return out;
-    })(),
-    ...levels,
-  };
+  const initialFilters = productFilterApiParams(parseProductFilters(resolvedSearchParams), levels);
 
   let initialData;
   let navCategories = [];

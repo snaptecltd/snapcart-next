@@ -4,6 +4,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import SectionTitle from "@/components/html/SectionTitle";
+import styles from "./HomeCategories.module.css";
 
 // Skeleton component for loading state
 function Skeleton() {
@@ -16,15 +17,14 @@ function Skeleton() {
         </div>
         
         {/* Skeleton Grid */}
-        <div className="row g-4 g-md-5 row-cols-3 row-cols-sm-4 row-cols-md-6 row-cols-lg-8">
+        <div className={styles.grid}>
           {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-            <div key={i} className="col">
+            <div key={i}>
               <div className="d-flex flex-column align-items-center text-center">
                 <div
-                  className="d-flex align-items-center justify-content-center bg-light rounded-circle"
-                  style={{ width: 56, height: 56 }}
+                  className={`${styles.imageArea} bg-light`}
                 >
-                  <div className="bg-secondary rounded-circle" style={{ width: 44, height: 44, opacity: 0.3 }} />
+                  <div className={`${styles.image} bg-secondary rounded`} style={{ opacity: 0.3 }} />
                 </div>
                 <div className="mt-2 bg-secondary rounded" style={{ width: 60, height: 14, opacity: 0.3 }} />
               </div>
@@ -53,7 +53,7 @@ export default function HomeCategories({ initialData }) {
         <SectionTitle first="Featured" highlight="Categories" />
 
         {/* Grid */}
-        <div className="row g-4 g-md-5 row-cols-3 row-cols-sm-4 row-cols-md-6 row-cols-lg-8">
+        <div className={styles.grid}>
           {featured.map((cat, index) => {
             const icon = cat?.icon_full_url?.path;
             const href = `/${cat.slug}`;
@@ -62,47 +62,44 @@ export default function HomeCategories({ initialData }) {
             return (
               <div
                 key={cat.id}
-                className={`col ${hideExtraOnMobile ? "home-category-mobile-extra" : ""}`}
+                className={hideExtraOnMobile ? "home-category-mobile-extra" : undefined}
               >
                 <Link
                   href={href}
-                  className="text-decoration-none d-flex flex-column align-items-center text-center"
+                  className={`${styles.card} text-decoration-none`}
                 >
                   <div
-                    className="d-flex align-items-center justify-content-center"
-                    style={{ width: 56, height: 56 }}
+                    className={styles.imageArea}
                   >
                     {icon ? (
                       <img
                         src={icon}
                         alt={cat.name}
-                        width="44"
-                        height="44"
-                        style={{ objectFit: "contain" }}
+                        width="104"
+                        height="104"
+                        className={styles.image}
                         loading="lazy"
                         onError={(e) => {
                           e.target.style.display = 'none';
                           const parent = e.target.parentElement;
                           if (parent) {
                             const fallback = document.createElement('div');
-                            fallback.className = 'border rounded-3 d-flex align-items-center justify-content-center';
-                            fallback.style.cssText = 'width: 44px; height: 44px';
-                            fallback.innerHTML = '<i class="fas fa-store text-secondary" style="font-size: 20px"></i>';
+                            fallback.className = styles.fallback;
+                            fallback.innerHTML = '<i class="fas fa-store text-secondary" aria-hidden="true"></i>';
                             parent.appendChild(fallback);
                           }
                         }}
                       />
                     ) : (
                       <div 
-                        className="border rounded-3 d-flex align-items-center justify-content-center"
-                        style={{ width: 44, height: 44 }}
+                        className={styles.fallback}
                       >
-                        <i className="fas fa-store text-secondary" style={{ fontSize: 20 }} />
+                        <i className="fas fa-store text-secondary" aria-hidden="true" />
                       </div>
                     )}
                   </div>
 
-                  <div className="mt-2 small text-dark fw-medium text-truncate" style={{ maxWidth: 80 }}>
+                  <div className={styles.name}>
                     {cat.name}
                   </div>
                 </Link>

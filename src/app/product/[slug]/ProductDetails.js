@@ -24,14 +24,38 @@ function moneyBDT(value) {
 
 function parseFaqs(faqs) {
   if (!faqs) return [];
+
+  const decodeList = (value) => {
+    try {
+      let decoded = value;
+
+      for (let depth = 0; depth < 2 && typeof decoded === "string"; depth += 1) {
+        decoded = JSON.parse(decoded);
+      }
+
+      return Array.isArray(decoded) ? decoded : [];
+    } catch {
+      return [];
+    }
+  };
+
   try {
     if (typeof faqs === "string") faqs = JSON.parse(faqs);
-    if (Array.isArray(faqs)) return faqs;
+    if (Array.isArray(faqs)) return decodeList(faqs);
+
     const lang = typeof window !== "undefined" ? (navigator.language?.slice(0,2) || "en") : "en";
-    let arr = [];
-    if (faqs[lang]) arr = JSON.parse(faqs[lang]);
-    else if (faqs.en) arr = JSON.parse(faqs.en);
-    return arr;
+    const preferred = decodeList(faqs?.[lang]);
+    if (preferred.length) return preferred;
+
+    const english = decodeList(faqs?.en);
+    if (english.length) return english;
+
+    for (const value of Object.values(faqs || {})) {
+      const fallback = decodeList(value);
+      if (fallback.length) return fallback;
+    }
+
+    return [];
   } catch {
     return [];
   }
@@ -39,6 +63,109 @@ function parseFaqs(faqs) {
 
 const normalizeString = (str) => {
   return String(str || "").toLowerCase().replace(/\s+/g, '');
+};
+
+const getDefaultVariation = (product) => {
+  if (!Array.isArray(product?.variation) || product.variation.length === 0) return null;
+
+  return product.variation.find((variation) => Number(variation?.is_default) === 1)
+    || product.variation[0];
+};
+
+const getDefaultVariationSelection = (product) => {
+  const variation = getDefaultVariation(product);
+  const choiceOptions = Array.isArray(product?.choice_options) ? product.choice_options : [];
+  const colors = Array.isArray(product?.colors) ? product.colors.filter(Boolean) : [];
+  const groups = [
+    ...(colors.length ? [{ type: "color", values: colors }] : []),
+    ...choiceOptions.map((choice) => ({
+      type: "choice",
+      name: choice.name,
+      values: Array.isArray(choice.options) ? choice.options : [],
+    })),
+  ];
+  let matchedSelection = null;
+
+  const findSelection = (index, selected) => {
+    if (matchedSelection) return;
+
+    if (index === groups.length) {
+      const candidateType = selected.map((item) => item.value).join("-");
+      if (normalizeString(candidateType) === normalizeString(variation?.type)) {
+        matchedSelection = selected;
+      }
+      return;
+    }
+
+    groups[index].values.forEach((value) => {
+      findSelection(index + 1, [...selected, { ...groups[index], value }]);
+    });
+  };
+
+  if (variation && groups.length) findSelection(0, []);
+
+  const options = {};
+  let color = null;
+
+  (matchedSelection || []).forEach((item) => {
+    if (item.type === "color") color = item.value;
+    if (item.type === "choice") options[item.name] = item.value;
+  });
+
+  return { variation, color, options };
+};
+
+const findColorImage = (product, selectedColor) => {
+  if (!selectedColor || !Array.isArray(product?.color_images_full_url_for_api)) return null;
+
+  return product.color_images_full_url_for_api.find(
+    (image) => normalizeString(image?.color) === normalizeString(selectedColor)
+  )?.image_name || null;
+};
+
+export const resolveProductGallery = (product, variation, selectedColor) => {
+  const variationImage = variation?.image_full_url?.path ? variation.image_full_url : null;
+  const variationImages = Array.isArray(product?.variation)
+    ? product.variation
+        .map((item) => item?.image_full_url)
+        .filter((image) => image?.path)
+    : [];
+  const colorImage = findColorImage(product, selectedColor);
+  const generalImages = Array.isArray(product?.images_full_url)
+    ? product.images_full_url.filter((image) => image?.path)
+    : [];
+  const thumbnail = product?.thumbnail_full_url?.path ? product.thumbnail_full_url : null;
+  const primaryImage = variationImage || colorImage;
+  const galleryImages = [primaryImage, ...variationImages, ...generalImages].filter(Boolean);
+  const candidates = galleryImages.length
+    ? galleryImages
+    : thumbnail
+      ? [thumbnail]
+      : [];
+
+  return candidates.filter((image, index, images) => (
+    image?.path && images.findIndex((candidate) => candidate?.path === image.path) === index
+  ));
+};
+
+const getSelectedVariation = (product, selectedColor, selectedOptions) => {
+  if (!Array.isArray(product?.variation) || product.variation.length === 0) return null;
+
+  const parts = [];
+  if (selectedColor) {
+    const colorName = product.colors?.find(
+      (color) => normalizeString(color) === normalizeString(selectedColor)
+    ) || selectedColor;
+    parts.push(colorName);
+  }
+  (product.choice_options || []).forEach((choice) => {
+    if (selectedOptions[choice.name]) parts.push(selectedOptions[choice.name]);
+  });
+
+  const variationType = parts.join("-");
+  return product.variation.find(
+    (variation) => normalizeString(variation.type) === normalizeString(variationType)
+  ) || getDefaultVariation(product);
 };
 
 const isEnabledFlag = (value) => value === true || value === 1 || value === "1" || value === "true";
@@ -68,72 +195,35 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
   // Initialize ALL state with server data immediately - NO loading state
   const [product] = useState(initialProduct);
   const [config] = useState(initialConfig);
+  const initialVariationSelection = useMemo(
+    () => getDefaultVariationSelection(initialProduct),
+    [initialProduct]
+  );
+  const initialSelectedColor = initialVariationSelection.color
+    || initialProduct?.color_images_full_url_for_api?.[0]?.color
+    || null;
   
   // Initialize main image immediately
   const [mainImg, setMainImg] = useState(() => {
-    if (initialProduct?.images_full_url?.length) return initialProduct.images_full_url[0].path;
-    if (initialProduct?.thumbnail_full_url?.path) return initialProduct.thumbnail_full_url.path;
-    return "";
+    return resolveProductGallery(
+      initialProduct,
+      initialVariationSelection.variation,
+      initialSelectedColor
+    )[0]?.path || "";
   });
   
   // Initialize color selection immediately
   const [selectedColor, setSelectedColor] = useState(() => {
-    if (initialProduct?.variation?.length > 0) {
-      const defaultVariation = initialProduct.variation.find(v => Number(v.is_default) === 1) || initialProduct.variation[0];
-      if (defaultVariation) {
-        const colorPart = defaultVariation.type.split("-")[0];
-        const matchedColor = initialProduct.colors?.find(c => normalizeString(c) === normalizeString(colorPart));
-        if (matchedColor) return matchedColor;
-      }
-    }
-    if (initialProduct?.color_images_full_url_for_api?.length) {
-      return initialProduct.color_images_full_url_for_api[0].color;
-    }
-    return null;
+    return initialSelectedColor;
   });
   
   // Initialize options immediately from default variation
-  const [selectedOptions, setSelectedOptions] = useState(() => {
-    const options = {};
-    if (initialProduct?.variation?.length > 0) {
-      const defaultVariation = initialProduct.variation.find(v => Number(v.is_default) === 1) || initialProduct.variation[0];
-      if (defaultVariation && initialProduct.choice_options) {
-        const variationParts = defaultVariation.type.split("-");
-        // Skip first part (color), map remaining to options
-        initialProduct.choice_options.forEach((choice, index) => {
-          const optionIndex = index + 1;
-          if (variationParts[optionIndex]) {
-            options[choice.name] = variationParts[optionIndex];
-          }
-        });
-      }
-    }
-    return options;
-  });
+  const [selectedOptions, setSelectedOptions] = useState(() => initialVariationSelection.options);
   
-  // Initialize variation data immediately
-  const [selectedVariationData, setSelectedVariationData] = useState(() => {
-    if (!initialProduct?.variation?.length) return null;
-    
-    const buildVariationType = () => {
-      const parts = [];
-      if (selectedColor) {
-        const colorName = initialProduct.colors?.find(c => normalizeString(c) === normalizeString(selectedColor)) || selectedColor;
-        parts.push(colorName);
-      }
-      if (initialProduct.choice_options) {
-        initialProduct.choice_options.forEach(choice => {
-          if (selectedOptions[choice.name]) {
-            parts.push(selectedOptions[choice.name]);
-          }
-        });
-      }
-      return parts.join("-");
-    };
-    
-    const variationType = buildVariationType();
-    return initialProduct.variation.find(v => v.type === variationType) || initialProduct.variation[0] || null;
-  });
+  const selectedVariationData = useMemo(
+    () => getSelectedVariation(initialProduct, selectedColor, selectedOptions),
+    [initialProduct, selectedColor, selectedOptions]
+  );
   
   const [qty, setQty] = useState(1);
   const [zoom, setZoom] = useState(false);
@@ -234,43 +324,6 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
     }
   }, [initialProduct]);
   
-  // Update main image when color changes
-  useEffect(() => {
-    if (selectedColor && initialProduct?.color_images_full_url_for_api) {
-      const colorImage = initialProduct.color_images_full_url_for_api.find(c => 
-        normalizeString(c.color) === normalizeString(selectedColor)
-      );
-      if (colorImage?.image_name?.path) {
-        setMainImg(colorImage.image_name.path);
-      }
-    }
-  }, [selectedColor, initialProduct]);
-  
-  // Update variation when selections change
-  useEffect(() => {
-    if (initialProduct?.variation?.length) {
-      const buildVariationType = () => {
-        const parts = [];
-        if (selectedColor) {
-          const colorName = initialProduct.colors?.find(c => normalizeString(c) === normalizeString(selectedColor)) || selectedColor;
-          parts.push(colorName);
-        }
-        if (initialProduct.choice_options) {
-          initialProduct.choice_options.forEach(choice => {
-            if (selectedOptions[choice.name]) {
-              parts.push(selectedOptions[choice.name]);
-            }
-          });
-        }
-        return parts.join("-");
-      };
-      
-      const variationType = buildVariationType();
-      const variation = initialProduct.variation.find(v => v.type === variationType) || initialProduct.variation[0];
-      if (variation) setSelectedVariationData(variation);
-    }
-  }, [selectedColor, selectedOptions, initialProduct]);
-
   const calculatePrice = useCallback(() => {
     if (!initialProduct) return { price: 0, oldPrice: null };
     let price = initialProduct.unit_price;
@@ -570,18 +623,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
     { label: initialProduct.name }
   ];
   
-  let galleryImages = initialProduct.images_full_url || [];
-  if (selectedColor && initialProduct.color_images_full_url_for_api?.length) {
-    const colorImg = initialProduct.color_images_full_url_for_api.find(c => 
-      normalizeString(c.color) === normalizeString(selectedColor)
-    );
-    if (colorImg) {
-      galleryImages = [
-        colorImg.image_name,
-        ...initialProduct.images_full_url.filter(img => img.key !== colorImg.image_name.key),
-      ];
-    }
-  }
+  const galleryImages = resolveProductGallery(initialProduct, selectedVariationData, selectedColor);
   
   const colorSwatches = initialProduct.colors?.map((colorName) => {
     const colorImage = initialProduct.color_images_full_url_for_api?.find(c => 
@@ -724,7 +766,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                   </Link>
                 </div>
               )}
-              <h4 className="fw-bold mb-2">{initialProduct.name}</h4>
+              <h1 className="h4 fw-bold mb-2">{initialProduct.name}</h1>
               <div className="mb-2">
                 <span className="fw-bold" style={{ fontSize: 18, color: "#222" }}>{moneyBDT(price)}</span>
                 {oldPrice && (
@@ -785,25 +827,33 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                       <button
                         key={c.name || idx}
                         type="button"
-                        className={`btn btn-sm border d-flex align-items-center gap-2 ${selectedColor === c.name ? "border-warning" : "border-light"}`}
+                        className="btn d-flex align-items-center justify-content-center gap-2"
+                        aria-pressed={selectedColor === c.name}
                         style={{
-                          background: "#fff",
-                          minWidth: 44,
-                          borderRadius: 20,
-                          fontWeight: 500,
-                          color: "#222",
-                          boxShadow: selectedColor === c.name ? "0 0 0 2px #F67535" : "none",
+                          background: selectedColor === c.name ? "#fff3eb" : "#fff",
+                          minWidth: 96,
+                          minHeight: 46,
+                          padding: "0.65rem 1rem",
+                          border: `2px solid ${selectedColor === c.name ? "#F67535" : "#d8dee8"}`,
+                          borderRadius: 12,
+                          fontSize: "1rem",
+                          lineHeight: 1.2,
+                          fontWeight: 700,
+                          color: selectedColor === c.name ? "#c94d11" : "#1f2937",
+                          boxShadow: selectedColor === c.name ? "0 4px 12px rgba(246, 117, 53, 0.16)" : "none",
                         }}
                         onClick={() => {
+                          const nextVariation = getSelectedVariation(initialProduct, c.name, selectedOptions);
                           setSelectedColor(c.name);
-                          if (c.image) setMainImg(c.image);
+                          const nextImage = resolveProductGallery(initialProduct, nextVariation, c.name)[0]?.path;
+                          if (nextImage) setMainImg(nextImage);
                         }}
                       >
                         <span
                           style={{
                             display: "inline-block",
-                            width: 18,
-                            height: 18,
+                            width: 20,
+                            height: 20,
                             borderRadius: "50%",
                             background: c.code,
                             border: "1px solid #ddd",
@@ -820,7 +870,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                 <div className="mb-3">
                   {initialProduct.choice_options.map((choice) => (
                     <div key={choice.name} className="mb-3">
-                      <div className="fw-semibold mb-1">{choice.title}:</div>
+                      <div className="fw-bold mb-2">{choice.title}:</div>
                       <div className="d-flex flex-wrap gap-2">
                         {choice.options.map((option) => {
                           const isSelected = selectedOptions[choice.name] === option;
@@ -828,22 +878,30 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
                             <button
                               key={option}
                               type="button"
-                              className={`btn btn-sm border ${isSelected ? "border-warning" : "border-light"}`}
+                              className="btn d-inline-flex align-items-center justify-content-center gap-2"
+                              aria-pressed={isSelected}
                               style={{
-                                background: "#fff",
-                                minWidth: 44,
-                                borderRadius: 20,
-                                fontWeight: 500,
-                                color: "#222",
-                                boxShadow: isSelected ? "0 0 0 2px #F67535" : "none",
+                                background: isSelected ? "#fff3eb" : "#fff",
+                                minWidth: 88,
+                                minHeight: 46,
+                                padding: "0.65rem 1rem",
+                                border: `2px solid ${isSelected ? "#F67535" : "#d8dee8"}`,
+                                borderRadius: 12,
+                                fontSize: "1rem",
+                                lineHeight: 1.2,
+                                fontWeight: 700,
+                                color: isSelected ? "#c94d11" : "#1f2937",
+                                boxShadow: isSelected ? "0 4px 12px rgba(246, 117, 53, 0.16)" : "none",
                               }}
                               onClick={() => {
-                                setSelectedOptions(prev => ({
-                                  ...prev,
-                                  [choice.name]: option
-                                }));
+                                const nextOptions = {...selectedOptions, [choice.name]: option};
+                                const nextVariation = getSelectedVariation(initialProduct, selectedColor, nextOptions);
+                                setSelectedOptions(nextOptions);
+                                const nextImage = resolveProductGallery(initialProduct, nextVariation, selectedColor)[0]?.path;
+                                if (nextImage) setMainImg(nextImage);
                               }}
                             >
+                              {isSelected && <span aria-hidden="true">✓</span>}
                               {option}
                             </button>
                           );
@@ -1100,7 +1158,7 @@ export default function ProductDetails({ initialProduct, initialConfig, slug: pr
             {tab === "desc" && (
               <>
                 <h4 className="fw-bold mb-3">Description</h4>
-                <div dangerouslySetInnerHTML={{ __html: normalizeTableHtml(initialProduct.details) || "<div class='text-muted'>No description found.</div>" }} suppressHydrationWarning />
+                <div className="rich-content" dangerouslySetInnerHTML={{ __html: normalizeTableHtml(initialProduct.details) || "<div class='text-muted'>No description found.</div>" }} suppressHydrationWarning />
               </>
             )}
             {tab === "faq" && (

@@ -10,9 +10,20 @@ import BottomTextCard from './home/partials/BottomTextCardWrapper';
 import FeaturedDeals from './home/partials/FeaturedDealsWrapper';
 
 import { getGlobalConfig } from '@/lib/api/global.service';
-import { getSeoMetadata } from '@/lib/api/seo.service';
+import { cache } from 'react';
+import { getSeoHead, seoHeadToMetadata, getHomeFrontendBaseUrl } from '@/lib/api/seo.service';
+import { serializeStructuredData } from '@/lib/seo/structured-data';
 
 export const revalidate = 3600;
+
+const getHomeSeo = cache(async () => {
+  try {
+    return await getSeoHead({ type: 'page', page: 'home' });
+  } catch (error) {
+    console.error('Failed to fetch homepage SEO:', error);
+    return null;
+  }
+});
 
 export async function generateMetadata() {
   let company = 'Snapcart';
@@ -25,18 +36,23 @@ export async function generateMetadata() {
     // Continue with default company name
   }
 
-  return getSeoMetadata(
-    { type: "page", page: "default" },
+  const head = await getHomeSeo();
+  return seoHeadToMetadata(
+    head || { robots_meta: { page_name: 'home' } },
     {
       title: `Home - ${company}`,
       description: `Welcome to ${company}, your one-stop shop for all your needs. Discover our featured products, latest arrivals, and exclusive deals.`,
+      alternates: { canonical: getHomeFrontendBaseUrl() },
     }
   );
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const head = await getHomeSeo();
+  const schema = head?.robots_meta?.structured_data;
   return (
     <div className="container py-4">
+      {schema && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeStructuredData(schema) }} />}
       <Slider />
       <CompanyLiability />
       <HomeCategories />

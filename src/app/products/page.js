@@ -1,9 +1,10 @@
+import { parseProductFilters, productFilterApiParams } from "@/lib/utils/product-filters";
 import CategoryPageContent from "@/app/[...slug]/CategoryPageContent";
 import { getFilteredProducts } from "@/lib/api/global.service";
 import { getSeoMetadata } from "@/lib/api/seo.service";
 import { notFound } from "next/navigation";
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 export const revalidate = 3600;
 
 export async function generateMetadata() {
@@ -18,18 +19,7 @@ export async function generateMetadata() {
 
 export default async function ProductsPage({ searchParams }) {
   const resolvedSearchParams = await searchParams;
-  const initialFilters = {
-    keyword: resolvedSearchParams?.q || "",
-    min_price: resolvedSearchParams?.min_price ? Number(resolvedSearchParams.min_price) : "",
-    max_price: resolvedSearchParams?.max_price ? Number(resolvedSearchParams.max_price) : "",
-    brand_ids: resolvedSearchParams?.brands || "",
-    colors: resolvedSearchParams?.colors || "",
-    offset: Number(resolvedSearchParams?.page || 1),
-    limit: Number(resolvedSearchParams?.limit || 12),
-    sort: resolvedSearchParams?.sort || "",
-    product_type: resolvedSearchParams?.product_type || "",
-    offer_type: resolvedSearchParams?.offer_type || "",
-  };
+  const initialFilters = productFilterApiParams(parseProductFilters(resolvedSearchParams), {});
 
   let initialData;
 

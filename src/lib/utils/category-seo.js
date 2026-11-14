@@ -38,11 +38,14 @@ function findCategoryBySlug(categories = [], slug) {
   return null;
 }
 
+export function getCategoryDescription(category) {
+  return category?.description || "";
+}
+
 export function getCategoryMetaDescription(category) {
   return (
     category?.meta_description ||
     category?.metaDescription ||
-    category?.description ||
     ""
   );
 }
@@ -61,8 +64,8 @@ export function stripHtml(value = "") {
 }
 
 export function getCategorySeoSummary(category) {
-  const html = getCategoryMetaDescription(category);
-  return stripHtml(html).slice(0, 160);
+  const value = getCategoryMetaDescription(category) || getCategoryDescription(category);
+  return stripHtml(value).slice(0, 160);
 }
 
 export function sanitizeCategoryHtml(value = "") {
