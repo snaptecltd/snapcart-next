@@ -1,63 +1,106 @@
-/* src/app/home/partials/HomeCategories.module.css */
-
-.categoryIcon {
-  width: 56px;
-  height: 56px;
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px 12px;
+  padding-block: 12px;
 }
 
-.categoryIconInner {
-  width: 44px;
-  height: 44px;
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  min-width: 0;
+  text-align: center;
+  border-radius: 16px;
 }
 
-.categoryName {
-  max-width: 80px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.imageArea {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  border: 1px solid #edf0f2;
+  border-radius: 20px;
+  background: #f8f9fa;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
-.updatingIndicator {
-  position: fixed;
-  top: 0;
-  right: 0;
-  margin: 0.75rem;
-  z-index: 9999;
+.image,
+.fallback {
+  width: 76px;
+  max-width: 82%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
 }
 
-.skeletonTitle {
-  width: 200px;
-  height: 32px;
-  margin: 0 auto;
-  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
-  border-radius: 4px;
+.fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
 }
 
-.skeletonIcon {
-  width: 44px;
-  height: 44px;
-  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
-  border-radius: 50%;
+.name {
+  width: 100%;
+  color: #24282c;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-.skeletonText {
-  width: 60px;
-  height: 14px;
-  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
-  border-radius: 4px;
+.card:hover .imageArea {
+  border-color: #d5dbe1;
+  box-shadow: 0 4px 14px rgb(31 38 51 / 7%);
 }
 
-@keyframes shimmer {
-  0% {
-    background-position: 200% 0;
+.card:focus-visible {
+  outline: 2px solid var(--primary-color, #f67535);
+  outline-offset: 5px;
+}
+
+@media (min-width: 576px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 20px;
   }
-  100% {
-    background-position: -200% 0;
+}
+
+@media (min-width: 768px) {
+  .grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    row-gap: 28px;
+  }
+
+  .name {
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 32px 24px;
+  }
+
+  .imageArea {
+    width: 128px;
+    border-radius: 24px;
+  }
+
+  .image,
+  .fallback {
+    width: 104px;
+  }
+
+  .name {
+    font-size: 15px;
   }
 }
