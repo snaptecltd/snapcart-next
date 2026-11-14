@@ -98,13 +98,17 @@ const inter = Inter({
 });
 
 export async function generateMetadata() {
-  return getSeoMetadata(
+  const metadata = await getSeoMetadata(
     { type: "page", page: "default" },
     {
       title: "Snapcart",
       description: "Welcome to Snapcart, your one-stop shop for all your needs.",
     }
   );
+  // Canonicals and page URLs belong to each route, rather than the shared layout.
+  if (metadata.alternates) delete metadata.alternates.canonical;
+  if (metadata.openGraph) delete metadata.openGraph.url;
+  return metadata;
 }
 
 export default function RootLayout({ children }) {
