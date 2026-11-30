@@ -5,8 +5,40 @@ import test from 'node:test';
 // Keep the mapper and fetch implementation intact; replace only Next's extensionless config imports.
 const source = (await readFile(new URL('../src/lib/api/seo.service.js', import.meta.url), 'utf8'))
   .replace('import { API_CONFIG } from "./config";', 'const API_CONFIG = { BASE_URL: "https://api.test" };')
-  .replace('import { ENDPOINTS } from "./endpoints";', 'const ENDPOINTS = { SEO_HEAD: "/seo/head" };');
-const { seoHeadToMetadata, getSeoHead } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+  .replace('import { ENDPOINTS } from "./endpoints";', 'const ENDPOINTS = { SEO_HEAD: "/seo/head" };')
+  .replace('import { getGlobalConfig } from "./global.service";', 'const getGlobalConfig = async () => ({ company_name: "RSM International" });')
+  .replace('import { brandMetadata, companyName } from "../seo/company-metadata";',
+    await readFile(new URL('../src/lib/seo/company-metadata.js', import.meta.url), 'utf8'));
+const { seoHeadToMetadata, getSeoHead, getSeoMetadata, brandMetadata } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+
+test('company metadata replaces legacy branding in text without changing URLs or custom copy', () => {
+  const result = brandMetadata({ title: 'Contact {{company}}', description: 'Shop at SNAPCART.',
+    alternates: { canonical: 'https://snapcart.test' },
+    openGraph: { title: 'Custom title', siteName: 'Snapcart', images: [{ url: '/snapcart/logo.png', alt: 'Snapcart logo' }] },
+  }, 'Company $& Ltd');
+  assert.equal(result.title, 'Contact Company $& Ltd');
+  assert.equal(result.description, 'Shop at Company $& Ltd.');
+  assert.equal(result.alternates.canonical, 'https://snapcart.test');
+  assert.equal(result.openGraph.title, 'Custom title');
+  assert.equal(result.openGraph.images[0].url, '/snapcart/logo.png');
+  assert.equal(result.openGraph.images[0].alt, 'Company $& Ltd logo');
+});
+
+test('SEO API and failed-request fallback both use the configured company', async () => {
+  const original = globalThis.fetch;
+  const originalError = console.error;
+  try {
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ robots_meta: { meta_title: 'Snapcart products', meta_description: 'Buy from Snapcart' } }) });
+    const metadata = await getSeoMetadata({ type: 'page', page: 'products' });
+    assert.equal(metadata.title, 'RSM International products');
+    assert.equal(metadata.openGraph.description, 'Buy from RSM International');
+    globalThis.fetch = async () => ({ ok: false, status: 503 });
+    console.error = () => {};
+    const fallback = await getSeoMetadata({}, { title: '{{company}}', description: 'Welcome to Snapcart' });
+    assert.equal(fallback.title, 'RSM International');
+    assert.equal(fallback.description, 'Welcome to RSM International');
+  } finally { globalThis.fetch = original; console.error = originalError; }
+});
 
 test('homepage maps independent social images, alt text and preserves canonical hostname', () => {
   const metadata = seoHeadToMetadata({

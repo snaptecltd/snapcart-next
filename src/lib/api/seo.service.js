@@ -1,5 +1,7 @@
 import { API_CONFIG } from "./config";
 import { ENDPOINTS } from "./endpoints";
+import { getGlobalConfig } from "./global.service";
+import { brandMetadata, companyName } from "../seo/company-metadata";
 
 const DEFAULT_REVALIDATE = 3600;
 const DEFAULT_SITEMAP_TYPES = "products,categories,brands,business_pages";
@@ -241,7 +243,7 @@ export function robotsMetaToMetadata(robotsMeta, fallback = {}) {
   return removeEmpty(metadata) || {};
 }
 
-export function seoHeadToMetadata(headData, fallback = {}) {
+export function seoHeadToMetadata(headData, fallback = {}, company) {
   const metadata = robotsMetaToMetadata(headData?.robots_meta, fallback);
   const verification = webmasterToolsToMetadata(headData?.webmaster_tools);
 
@@ -249,7 +251,8 @@ export function seoHeadToMetadata(headData, fallback = {}) {
     ...metadata,
     ...verification,
   }) || fallback;
-  return headData?.robots_meta?.page_name === "home" ? result : normalizeMetadataUrls(result);
+  const normalized = headData?.robots_meta?.page_name === "home" ? result : normalizeMetadataUrls(result);
+  return company ? brandMetadata(normalized, company) : normalized;
 }
 
 export function getHomeFrontendBaseUrl() {
@@ -268,12 +271,13 @@ export async function getSeoHead(params = {}) {
 }
 
 export async function getSeoMetadata(params = {}, fallback = {}) {
+  const company = companyName(await getGlobalConfig().catch(() => null));
   try {
     const data = await getSeoHead(params);
-    return seoHeadToMetadata(data, fallback);
+    return seoHeadToMetadata(data, fallback, company);
   } catch (error) {
     console.error("Failed to fetch SEO metadata:", error);
-    return normalizeMetadataUrls(fallback);
+    return brandMetadata(normalizeMetadataUrls(fallback), company);
   }
 }
 

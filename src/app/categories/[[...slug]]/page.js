@@ -36,7 +36,7 @@ export async function generateMetadata({ params }) {
       { type: "page", page: "categories" },
       {
         title: "Categories",
-        description: "Browse Snapcart products by category.",
+        description: "Browse {{company}} products by category.",
       }
     );
   }

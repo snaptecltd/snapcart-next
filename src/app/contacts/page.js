@@ -4,7 +4,7 @@ import { generateContactMetadata } from "@/lib/utils/metadata";
 export async function generateMetadata() {
   return generateContactMetadata({
     title: "Contact Us",
-    description: "Get in touch with Snapcart for any inquiries, support, or feedback.",
+    description: "Get in touch with {{company}} for any inquiries, support, or feedback.",
   });
 }
 

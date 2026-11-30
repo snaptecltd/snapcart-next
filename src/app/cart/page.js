@@ -5,7 +5,7 @@ export async function generateMetadata() {
   return generateCartMetadata({
     title: "Your Cart",
     description:
-      "View and manage your shopping cart on Snapcart. Add, remove, or update items before checkout.",
+      "View and manage your shopping cart on {{company}}. Add, remove, or update items before checkout.",
   });
 }
 
