@@ -6,6 +6,7 @@ import {
   buildProductStructuredData,
   serializeStructuredData,
 } from "@/lib/seo/structured-data";
+import { companyName } from "@/lib/seo/company-metadata";
 import { notFound } from 'next/navigation';
 
 // ISR configuration - Next.js 15+
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }) {
   try {
     const product = await getProductDetails(slug);
     const config = await getGlobalConfig();
-    const company = config?.company_name || 'Snapcart';
+    const company = companyName(config);
 
     const image = product.thumbnail_full_url?.path ||
       product.images_full_url?.[0]?.path;
@@ -74,7 +75,7 @@ export default async function ProductPage({ params }) {
 
   const structuredData = buildProductStructuredData(productData, {
     baseUrl: getFrontendBaseUrl(),
-    companyName: configData?.company_name || "Snapcart",
+    companyName: companyName(configData),
     currency:
       configData?.currency_code ||
       configData?.system_default_currency_code ||

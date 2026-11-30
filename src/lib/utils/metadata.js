@@ -1,23 +1,14 @@
 import { getGlobalConfig } from "@/lib/api/global.service";
 import { getSeoMetadata } from "@/lib/api/seo.service";
-
-// Cache config to avoid multiple calls
-let configCache = null;
-let configPromise = null;
+import { brandMetadata, companyName } from "@/lib/seo/company-metadata";
 
 function normalizeOpenGraphType(type) {
   return type === "product" ? "website" : type;
 }
 
 async function getConfig() {
-  if (configCache) return configCache;
-  if (configPromise) return configPromise;
-  
-  configPromise = getGlobalConfig();
-  configCache = await configPromise;
-  configPromise = null;
-  
-  return configCache;
+  // getGlobalConfig already uses the revalidatable global-config cache.
+  return getGlobalConfig().catch(() => null);
 }
 
 /**
@@ -25,7 +16,7 @@ async function getConfig() {
  */
 export async function generateMetadata(options = {}) {
   const config = await getConfig();
-  const company = config?.company_name || "Snapcart";
+  const company = companyName(config);
   
   const {
     title,
@@ -96,7 +87,7 @@ export async function generateMetadata(options = {}) {
     };
   }
 
-  const fallbackMetadata = { ...metadata, ...rest };
+  const fallbackMetadata = brandMetadata({ ...metadata, ...rest }, company);
 
   if (!useSeoApi) {
     return fallbackMetadata;
@@ -227,8 +218,8 @@ export async function generateAboutMetadata(options = {}) {
  */
 export async function generatePreOrderMetaData(options = {}) {
   return generateMetadata({
-    title: "Preorder - Snapcart",
-    description: "Preorder your favorite products on Snapcart and be the first to receive them when they launch.",
+    title: "Preorder",
+    description: "Preorder your favorite products at {{company}} and be the first to receive them when they launch.",
     seoPage: "preorder",
     ...options,
   });
@@ -239,7 +230,7 @@ export async function generatePreOrderMetaData(options = {}) {
  */
 export async function generateDynamicPageMetadata(slug, options = {}) {
   const config = await getConfig();
-  const company = config?.company_name || "Snapcart";
+  const company = companyName(config);
     return generateMetadata({
         title: `${slug.replace(/-/g, ' ')} | ${company}`,
         description: `Learn more about ${slug.replace(/-/g, ' ')} at ${company}.`,
@@ -254,7 +245,7 @@ export async function generateDynamicPageMetadata(slug, options = {}) {
  */
 export async function generateFAQMetadata(options = {}) {
   const config = await getConfig();
-  const company = config?.company_name || "Snapcart";
+  const company = companyName(config);
     return generateMetadata({
         title: `FAQ - ${company}`,
         description: `Find answers to frequently asked questions about our products, services, and policies at ${company}.`,
@@ -268,7 +259,7 @@ export async function generateFAQMetadata(options = {}) {
  */
 export async function generateCartMetadata(options = {}) {
     const config = await getConfig();
-    const company = config?.company_name || "Snapcart";
+    const company = companyName(config);
     return generateMetadata({
         title: `Your Cart`,
         description: `Review the items in your cart and proceed to checkout at ${company}.`,
@@ -282,7 +273,7 @@ export async function generateCartMetadata(options = {}) {
  */
 export async function generateCheckoutMetadata(options = {}) {
     const config = await getConfig();
-    const company = config?.company_name || "Snapcart";
+    const company = companyName(config);
     return generateMetadata({
         title: `Checkout`,
         description: `Complete your purchase and checkout securely at ${company}.`,
@@ -296,7 +287,7 @@ export async function generateCheckoutMetadata(options = {}) {
  */
 export async function generateLoginMetadata(options = {}) {
     const config = await getConfig();
-    const company = config?.company_name || "Snapcart";
+    const company = companyName(config);
     return generateMetadata({
         title: `Login`,
         description: `Access your account and manage your orders at ${company}.`,
@@ -310,7 +301,7 @@ export async function generateLoginMetadata(options = {}) {
  */
 export async function generateRegisterMetadata(options = {}) {
     const config = await getConfig();
-    const company = config?.company_name || "Snapcart";
+    const company = companyName(config);
     return generateMetadata({
         title: `Register`,
         description: `Create an account to enjoy personalized shopping experience at ${company}.`,

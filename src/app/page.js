@@ -11,6 +11,7 @@ import FeaturedDeals from './home/partials/FeaturedDealsWrapper';
 
 import { getGlobalConfig } from '@/lib/api/global.service';
 import { cache } from 'react';
+import { companyName } from '@/lib/seo/company-metadata';
 import { getSeoHead, seoHeadToMetadata, getHomeFrontendBaseUrl } from '@/lib/api/seo.service';
 import { serializeStructuredData } from '@/lib/seo/structured-data';
 
@@ -26,15 +27,7 @@ const getHomeSeo = cache(async () => {
 });
 
 export async function generateMetadata() {
-  let company = 'Snapcart';
-
-  try {
-    const config = await getGlobalConfig();
-    company = config?.company_name || 'Snapcart';
-  } catch (error) {
-    console.error('Failed to fetch global config for metadata:', error);
-    // Continue with default company name
-  }
+  const company = companyName(await getGlobalConfig().catch(() => null));
 
   const head = await getHomeSeo();
   return seoHeadToMetadata(
@@ -43,7 +36,8 @@ export async function generateMetadata() {
       title: `Home - ${company}`,
       description: `Welcome to ${company}, your one-stop shop for all your needs. Discover our featured products, latest arrivals, and exclusive deals.`,
       alternates: { canonical: getHomeFrontendBaseUrl() },
-    }
+    },
+    company
   );
 }
 

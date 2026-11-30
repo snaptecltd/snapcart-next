@@ -101,8 +101,8 @@ export async function generateMetadata() {
   const metadata = await getSeoMetadata(
     { type: "page", page: "default" },
     {
-      title: "Snapcart",
-      description: "Welcome to Snapcart, your one-stop shop for all your needs.",
+      title: "{{company}}",
+      description: "Welcome to {{company}}, your one-stop shop for all your needs.",
     }
   );
   // Canonicals and page URLs belong to each route, rather than the shared layout.

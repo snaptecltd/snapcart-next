@@ -15,7 +15,7 @@ export async function generateMetadata({ params }) {
 
   return generateDynamicPageMetadata(slug, {
     title: slug.replace(/-/g, " "),
-    description: `Learn more about ${slug.replace(/-/g, " ")} at Snapcart.`,
+    description: `Learn more about ${slug.replace(/-/g, " ")} at {{company}}.`,
   });
 }
 
