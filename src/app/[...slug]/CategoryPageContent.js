@@ -176,7 +176,7 @@ export default function CategoryPageContent({
         <div className="col-12 col-lg-9" aria-busy={loading}>
           <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-3">
             <div className="d-flex flex-column">
-              <h1 className="fw-bold mb-0" style={{ fontSize: 18 }}>
+              <h1 className="category-page-heading fw-bold mb-0">
                 {pageHeading}
               </h1>
               <div className="text-muted small" role="status" aria-live="polite">

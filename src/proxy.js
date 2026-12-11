@@ -6,13 +6,27 @@ export function proxy(request) {
   const hostHeader = forwardedHost || request.headers.get("host") || nextUrl.host;
   const { hostname, port } = parseHost(hostHeader);
 
-  if (!shouldUseWww(hostname)) {
-    return NextResponse.next();
-  }
-
   const url = nextUrl.clone();
-  url.hostname = `www.${hostname}`;
-  url.port = port;
+  let redirect = false;
+  // Normalize route prefixes only; slugs can be case-sensitive.
+  const segments = url.pathname.split('/');
+  const prefix = segments[1]?.toLowerCase();
+  if (['business-page', 'page', 'categories'].includes(prefix) && segments[1] !== prefix) {
+    segments[1] = prefix;
+    url.pathname = segments.join('/');
+    redirect = true;
+  }
+  // Existing footer and offer links use this legacy listing alias.
+  if (url.pathname === '/category') {
+    url.pathname = '/products';
+    redirect = true;
+  }
+  if (shouldUseWww(hostname)) {
+    url.hostname = `www.${hostname}`;
+    url.port = port;
+    redirect = true;
+  }
+  if (!redirect) return NextResponse.next();
 
   const forwardedProto = request.headers.get("x-forwarded-proto");
   if (forwardedProto) {

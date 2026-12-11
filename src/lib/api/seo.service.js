@@ -297,6 +297,8 @@ export async function getMarketingTools({ includeInactive = false } = {}) {
 export async function getSitemapEntries(params = {}) {
   const data = await fetchSeoJson(ENDPOINTS.SEO_SITEMAP, {
     types: process.env.NEXT_PUBLIC_SITEMAP_TYPES || DEFAULT_SITEMAP_TYPES,
+    // Separate the cache from older sitemap responses containing leaf-only URLs.
+    path_version: 2,
     ...params,
   });
 

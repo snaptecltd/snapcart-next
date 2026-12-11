@@ -265,6 +265,12 @@ body {
   max-width: 100%;
 }
 
+.category-page-heading {
+  font-size: clamp(1.375rem, 1.1rem + 1vw, 1.875rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
 .rich-content {
   min-width: 0;
   overflow-wrap: anywhere;

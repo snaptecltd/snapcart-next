@@ -1,33 +1,9 @@
-import PageContent from "../PageContent";
-import { getBusinessPage } from "@/lib/api/global.service";
-import { generateDynamicPageMetadata, generatePageMetadata } from "@/lib/utils/metadata";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from 'next/navigation';
+import { getBusinessPage } from '@/lib/api/global.service';
+import { withSearchParams } from '@/lib/utils/category-seo';
 
-export async function generateMetadata({ params }) {
+export default async function BusinessPageAlias({ params, searchParams }) {
   const { slug } = await params;
-  const page = await getBusinessPage(slug);
-
-  if (page) {
-    return generatePageMetadata(page, {
-      canonical: `/business-page/${slug}`,
-    });
-  }
-
-  return generateDynamicPageMetadata(slug, {
-    title: `${slug.replace(/-/g, ' ')}`,
-    description: `Learn more about ${slug.replace(/-/g, ' ')} at {{company}}. Discover our products, services, and company information.`,
-  });
-}
-
-export default async function BusinessPageAlias({ params }) {
-  const { slug } = await params;
-  const page = await getBusinessPage(slug);
-
-  if (!page) notFound();
-
-  return (
-    <section className="py-5">
-        <PageContent page={page} />
-    </section>
-  );
+  if (!await getBusinessPage(slug)) notFound();
+  permanentRedirect(withSearchParams(`/business-page/${encodeURIComponent(slug)}`, await searchParams));
 }

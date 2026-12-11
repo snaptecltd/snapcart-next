@@ -71,6 +71,15 @@ export async function getNavCategories(forceRefresh = false) {
   );
 }
 
+// Routing needs every category, including ones not featured in navigation.
+// Use a separate cache key while sharing the admin invalidation tag.
+export async function getCategoryTree() {
+  return universalCache('category-routing-tree', async () => {
+    const res = await api.get(ENDPOINTS.NAV_CATEGORIES, { params: { include_all: 1 } });
+    return res.data;
+  }, ['nav-categories'], 3600);
+}
+
 export async function getGlobalConfig(forceRefresh = false) {
   if (forceRefresh) {
     await revalidateUniversalCache('global-config');

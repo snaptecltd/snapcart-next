@@ -1,98 +1,39 @@
-import { parseProductFilters, productFilterApiParams } from "@/lib/utils/product-filters";
-// app/[...slug]/page.js
-import CategoryPageContent from "./CategoryPageContent";
-import { getFilteredProducts, getNavCategories } from "@/lib/api/global.service";
-import { getSeoMetadata } from "@/lib/api/seo.service";
-import { findCategoryBySlugPath, getCategorySeoSummary } from "@/lib/utils/category-seo";
 import { notFound } from 'next/navigation';
+import CategoryPageContent from './CategoryPageContent';
+import { getFilteredProducts, getCategoryTree } from '@/lib/api/global.service';
+import { getSeoMetadata } from '@/lib/api/seo.service';
+import { findCategoryBySlugPath, getCategorySeoSummary } from '@/lib/utils/category-seo';
+import { parseProductFilters, productFilterApiParams } from '@/lib/utils/product-filters';
 
-// ISR configuration
-export const dynamic = "force-dynamic";
-export const revalidate = 3600; // Revalidate every hour
-export const dynamicParams = true;
+export const dynamic = 'force-dynamic';
 
-// Generate metadata
-export async function generateMetadata({ params }) {
-  const { slug } = await params;
-  const seoSlug = slug?.[slug.length - 1] || slug?.[0] || "";
+async function resolveCategory(params) {
+  const { slug = [] } = await params;
+  if (!slug.length || slug.length > 3) notFound();
   const levels = {
-    category_slug: slug?.[0] || null,
-    sub_category_slug: slug?.[1] || null,
-    sub_sub_category_slug: slug?.[2] || null,
+    category_slug: slug[0],
+    sub_category_slug: slug[1] || null,
+    sub_sub_category_slug: slug[2] || null,
   };
-  
-  try {
-    const categories = await getNavCategories();
-    const category = findCategoryBySlugPath(categories, levels);
-    
-    if (category) {
-      const description = getCategorySeoSummary(category);
-
-      return getSeoMetadata({
-        type: "category",
-        slug: seoSlug,
-        id: category.id,
-      }, {
-        title: category.meta_title || `${category.name} | Products`,
-        description: description || `Shop ${category.name} products at best prices`,
-      });
-    }
-    
-    return getSeoMetadata({
-      type: "category",
-      slug: seoSlug,
-    }, {
-      title: 'Products',
-      description: 'Shop our collection of products',
-    });
-  } catch (error) {
-    return {
-      title: 'Products',
-      description: 'Shop our collection of products',
-    };
-  }
+  const category = findCategoryBySlugPath(await getCategoryTree(), levels);
+  if (!category) notFound();
+  return { category, levels };
 }
 
-// Main page component - NO Suspense, direct render
+export async function generateMetadata({ params }) {
+  const { category } = await resolveCategory(params);
+  return getSeoMetadata({ type: 'category', slug: category.slug, id: category.id }, {
+    title: category.meta_title || `${category.name} | Products`,
+    description: getCategorySeoSummary(category) || `Shop ${category.name} products at best prices`,
+  });
+}
+
 export default async function CategoryPage({ params, searchParams }) {
-  const { slug } = await params;
-  const resolvedSearchParams = await searchParams;
-  
-  // Build initial filter state from URL
-  const levels = {
-    category_slug: slug?.[0] || null,
-    sub_category_slug: slug?.[1] || null,
-    sub_sub_category_slug: slug?.[2] || null,
-  };
-  
-  // Parse search params
-  const initialFilters = productFilterApiParams(parseProductFilters(resolvedSearchParams), levels);
-
-  let initialData;
-  let navCategories = [];
-  
-  try {
-    // Prefetch initial product data with ISR
-    [initialData, navCategories] = await Promise.all([
-      getFilteredProducts(initialFilters),
-      getNavCategories().catch(() => []),
-    ]);
-  } catch (error) {
-    console.error('Category page error:', error);
-    notFound();
-  }
-
-  if (!initialData) {
-    notFound();
-  }
-
-  // Direct render - no Suspense wrapper
-  return (
-    <CategoryPageContent 
-      initialData={initialData}
-      initialFilters={initialFilters}
-      levels={levels}
-      selectedCategory={findCategoryBySlugPath(navCategories, levels)}
-    />
-  );
+  // Unknown paths must never become an indexable all-products listing.
+  // Upstream API failures remain server errors, rather than false 404s.
+  const { category, levels } = await resolveCategory(params);
+  const initialFilters = productFilterApiParams(parseProductFilters(await searchParams), levels);
+  const initialData = await getFilteredProducts(initialFilters);
+  return <CategoryPageContent initialData={initialData} initialFilters={initialFilters}
+    levels={levels} selectedCategory={category} />;
 }
