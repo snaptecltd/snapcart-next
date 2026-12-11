@@ -9,14 +9,14 @@ export function findCategoryBySlugPath(categories = [], levels = {}) {
     levels.sub_sub_category_slug,
   ].filter(Boolean);
 
-  if (!slugs.length) return null;
+  if (!slugs.length || slugs.length > 3) return null;
 
   let items = categories;
   let active = null;
 
   for (const slug of slugs) {
     const match = items.find((category) => category?.slug === slug);
-    if (!match) return findCategoryBySlug(categories, slugs[slugs.length - 1]);
+    if (!match) return null;
 
     active = match;
     items = getChildren(match);
@@ -25,17 +25,34 @@ export function findCategoryBySlugPath(categories = [], levels = {}) {
   return active;
 }
 
-function findCategoryBySlug(categories = [], slug) {
-  if (!slug) return null;
-
-  for (const category of categories) {
-    if (category?.slug === slug) return category;
-
-    const child = findCategoryBySlug(getChildren(category), slug);
-    if (child) return child;
+// Old sitemap URLs contained only a leaf slug (or ID). Resolve those to
+// their full hierarchy, but never guess when the key is ambiguous.
+export function resolveLegacyCategoryPath(categories = [], segments = []) {
+  const matches = [];
+  function visit(items, parents = []) {
+    for (const category of items) {
+      const chain = [...parents, category];
+      const slugs = chain.map(item => item.slug);
+      if (slugs.every(Boolean) && slugs.length <= 3) {
+        const exact = segments.length === slugs.length && segments.every((slug, i) => slug === slugs[i]);
+        const leaf = segments.length === 1 && (segments[0] === category.slug || segments[0] === String(category.id));
+        if (exact || leaf) matches.push('/' + slugs.map(encodeURIComponent).join('/'));
+      }
+      visit(getChildren(category), chain);
+    }
   }
+  visit(categories);
+  return matches.length === 1 ? matches[0] : null;
+}
 
-  return null;
+export function withSearchParams(path, params = {}) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item != null) query.append(key, String(item));
+    }
+  }
+  return query.size ? `${path}?${query}` : path;
 }
 
 export function getCategoryDescription(category) {
