@@ -2,6 +2,7 @@ import { API_CONFIG } from "./config";
 import { ENDPOINTS } from "./endpoints";
 import { getGlobalConfig } from "./global.service";
 import { brandMetadata, companyName } from "../seo/company-metadata";
+import { guardCanonicalMetadata, metadataPath } from "../seo/canonical-url";
 
 const DEFAULT_REVALIDATE = 3600;
 const DEFAULT_SITEMAP_TYPES = "products,categories,brands,business_pages";
@@ -243,7 +244,7 @@ export function robotsMetaToMetadata(robotsMeta, fallback = {}) {
   return removeEmpty(metadata) || {};
 }
 
-export function seoHeadToMetadata(headData, fallback = {}, company) {
+export function seoHeadToMetadata(headData, fallback = {}, company, canonicalContext) {
   const metadata = robotsMetaToMetadata(headData?.robots_meta, fallback);
   const verification = webmasterToolsToMetadata(headData?.webmaster_tools);
 
@@ -252,7 +253,10 @@ export function seoHeadToMetadata(headData, fallback = {}, company) {
     ...verification,
   }) || fallback;
   const normalized = headData?.robots_meta?.page_name === "home" ? result : normalizeMetadataUrls(result);
-  return company ? brandMetadata(normalized, company) : normalized;
+  const guarded = canonicalContext
+    ? guardCanonicalMetadata(normalized, canonicalContext.path, canonicalContext.baseUrl)
+    : normalized;
+  return company ? brandMetadata(guarded, company) : guarded;
 }
 
 export function getHomeFrontendBaseUrl() {
@@ -272,12 +276,21 @@ export async function getSeoHead(params = {}) {
 
 export async function getSeoMetadata(params = {}, fallback = {}) {
   const company = companyName(await getGlobalConfig().catch(() => null));
+  const baseUrl = requestBaseUrl(params);
+  const path = metadataPath(params, fallback);
   try {
     const data = await getSeoHead(params);
-    return seoHeadToMetadata(data, fallback, company);
+    // Category/brand paths can come from the API; never inherit a default
+    // record's root canonical when a concrete route is already known.
+    const canonicalContext = { baseUrl, path: path || data?.robots_meta?.frontend_url || '/' };
+    const metadata = seoHeadToMetadata(data, fallback, company, canonicalContext);
+    if ((params.page || params.page_name) === 'html-sitemap') {
+      return guardCanonicalMetadata({ ...metadata, alternates: { ...metadata.alternates, canonical: '/sitemap' } }, '/sitemap', baseUrl);
+    }
+    return metadata;
   } catch (error) {
     console.error("Failed to fetch SEO metadata:", error);
-    return brandMetadata(normalizeMetadataUrls(fallback), company);
+    return brandMetadata(guardCanonicalMetadata(normalizeMetadataUrls(fallback), path || '/', baseUrl), company);
   }
 }
 

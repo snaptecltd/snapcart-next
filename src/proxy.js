@@ -11,7 +11,11 @@ export function proxy(request) {
   // Normalize route prefixes only; slugs can be case-sensitive.
   const segments = url.pathname.split('/');
   const prefix = segments[1]?.toLowerCase();
-  if (['business-page', 'page', 'categories'].includes(prefix) && segments[1] !== prefix) {
+  if (['business-page', 'page'].includes(prefix) && /^html-sitemap\/?$/i.test(segments.slice(2).join('/'))) {
+    url.pathname = '/sitemap';
+    redirect = true;
+  }
+  else if (['business-page', 'page', 'categories'].includes(prefix) && segments[1] !== prefix) {
     segments[1] = prefix;
     url.pathname = segments.join('/');
     redirect = true;

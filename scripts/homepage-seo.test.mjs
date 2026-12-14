@@ -7,6 +7,8 @@ const source = (await readFile(new URL('../src/lib/api/seo.service.js', import.m
   .replace('import { API_CONFIG } from "./config";', 'const API_CONFIG = { BASE_URL: "https://api.test" };')
   .replace('import { ENDPOINTS } from "./endpoints";', 'const ENDPOINTS = { SEO_HEAD: "/seo/head" };')
   .replace('import { getGlobalConfig } from "./global.service";', 'const getGlobalConfig = async () => ({ company_name: "RSM International" });')
+  .replace('import { guardCanonicalMetadata, metadataPath } from "../seo/canonical-url";',
+    await readFile(new URL('../src/lib/seo/canonical-url.js', import.meta.url), 'utf8'))
   .replace('import { brandMetadata, companyName } from "../seo/company-metadata";',
     await readFile(new URL('../src/lib/seo/company-metadata.js', import.meta.url), 'utf8'));
 const { seoHeadToMetadata, getSeoHead, getSeoMetadata, brandMetadata } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
@@ -86,4 +88,20 @@ test('JSON-LD serialization prevents script termination in administrator text', 
   const text = serializeStructuredData({ name: '</script><script>alert(1)</script>' });
   assert.ok(!text.includes('<'));
   assert.equal(JSON.parse(text).name, '</script><script>alert(1)</script>');
+});
+
+test('product SEO rejects imported domains and sitemap always declares its actual route', async () => {
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ robots_meta: {
+      canonical_url: 'https://commerce.thedotsys.com/product/google-pixel',
+      open_graph: { url: 'https://commerce.thedotsys.com/product/google-pixel' },
+    } }) });
+    const product = await getSeoMetadata({ type: 'product', slug: 'google-pixel', base_url: 'https://www.store.test' });
+    assert.equal(product.alternates.canonical, 'https://www.store.test/product/google-pixel');
+    assert.equal(product.openGraph.url, product.alternates.canonical);
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ robots_meta: { canonical_url: 'https://www.store.test/business-page/html-sitemap' } }) });
+    const sitemap = await getSeoMetadata({ type: 'page', page: 'html-sitemap', base_url: 'https://www.store.test' });
+    assert.equal(sitemap.alternates.canonical, 'https://www.store.test/sitemap');
+  } finally { globalThis.fetch = original; }
 });
