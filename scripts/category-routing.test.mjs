@@ -40,4 +40,7 @@ test('prefix normalization preserves case-sensitive slugs and query strings', ()
   assert.deepEqual(proxy(request('http://localhost:3000/category?product_type=featured_product')), { url: 'http://localhost:3000/products?product_type=featured_product', status: 308 });
   assert.equal(proxy(request('http://localhost:3000/product/Case-AbCdE1')), null);
   assert.equal(proxy(request('http://localhost:3000/page/faq')), null);
+  for (const alias of ['/Business-page/html-sitemap', '/business-page/html-sitemap', '/page/html-sitemap']) {
+    assert.deepEqual(proxy(request(`http://localhost:3000${alias}?source=test`)), { url: 'http://localhost:3000/sitemap?source=test', status: 308 });
+  }
 });

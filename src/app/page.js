@@ -37,7 +37,8 @@ export async function generateMetadata() {
       description: `Welcome to ${company}, your one-stop shop for all your needs. Discover our featured products, latest arrivals, and exclusive deals.`,
       alternates: { canonical: getHomeFrontendBaseUrl() },
     },
-    company
+    company,
+    { path: '/', baseUrl: getHomeFrontendBaseUrl() }
   );
 }
 

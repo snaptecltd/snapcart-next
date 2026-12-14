@@ -21,8 +21,9 @@ async function resolveCategory(params) {
 }
 
 export async function generateMetadata({ params }) {
-  const { category } = await resolveCategory(params);
+  const { category, levels } = await resolveCategory(params);
   return getSeoMetadata({ type: 'category', slug: category.slug, id: category.id }, {
+    alternates: { canonical: '/' + [levels.category_slug, levels.sub_category_slug, levels.sub_sub_category_slug].filter(Boolean).map(encodeURIComponent).join('/') },
     title: category.meta_title || `${category.name} | Products`,
     description: getCategorySeoSummary(category) || `Shop ${category.name} products at best prices`,
   });
